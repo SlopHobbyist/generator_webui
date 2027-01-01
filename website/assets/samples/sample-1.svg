@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1216 832" width="1216" height="832">
+  <metadata>lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors
+Negative prompt: text, watermark, people, blurry
+Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940366, Size: 1216x832, Model: sd_xl_base_1.0, VAE: sdxl_vae</metadata>
   <rect width="1216" height="832" fill="#3d4a66"/>
   <path d="M0 112C365 123 790 101 1216 117V560H0z" fill="#5b5d78"/>
   <path d="M0 224C365 212 790 236 1216 218V560H0z" fill="#866f83"/>

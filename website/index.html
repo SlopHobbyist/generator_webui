@@ -21,7 +21,8 @@
   MOCKUP. Nothing here talks to a backend, and the values are sample data.
   The Wavefront kit runs the fields, tabs, dropdowns and image viewer.
   script.js runs what stays in the page: slider and box pairs, size presets,
-  aspect ratio, seed buttons, image inputs and the divider between the panes. Generate, Interrogate, Unload
+  aspect ratio, seed buttons, image inputs, the divider between the panes, and
+  the image viewer's seed and download buttons. Generate, Interrogate, Unload
   and the refresh buttons do nothing yet.
 
   Icons need the page to be served over http (see the kit's USAGE.md):
@@ -348,7 +349,7 @@
       </div>
       <div class="gallery generator-gallery" data-lightbox>
         <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940370">
-          <img src="assets/samples/sample-4.svg" width="1216" height="832" alt="Result 1, seed 2871940370">
+          <img src="assets/samples/sample-5.svg" width="1216" height="832" alt="Result 1, seed 2871940370">
         </div>
       </div>
     </section>
@@ -484,6 +485,26 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
   </div>
 
 </main>
+
+<!-- The kit's image viewer, written out so that the caption can be a button and
+     the header can hold a download link. The kit fills in the rest. -->
+<div class="lightbox" data-open="false" role="dialog" aria-modal="true" aria-label="Image viewer">
+  <div class="lightbox-header">
+    <span class="lightbox-count" data-lightbox-count></span>
+    <span class="grow"></span>
+    <a class="button button-icon" download aria-label="Download image" title="Download image" data-viewer-download><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#download"/></svg></a>
+    <button class="button button-icon" type="button" aria-label="Close viewer" title="Close viewer" data-lightbox-close data-autofocus><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#close"/></svg></button>
+  </div>
+  <div class="lightbox-stage">
+    <button class="lightbox-step lightbox-prev" type="button" aria-label="Previous image" data-lightbox-prev><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#chevron_left"/></svg></button>
+    <img class="lightbox-image" alt="" data-lightbox-image>
+    <button class="lightbox-step lightbox-next" type="button" aria-label="Next image" data-lightbox-next><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#chevron_right"/></svg></button>
+  </div>
+  <div class="lightbox-footer">
+    <p class="lightbox-caption"><button class="button button-text viewer-seed" type="button" title="Copy to the Seed box" data-lightbox-caption></button></p>
+    <div class="lightbox-thumbs" data-lightbox-thumbs></div>
+  </div>
+</div>
 
 </body>
 </html>

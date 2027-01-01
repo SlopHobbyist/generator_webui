@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1216 832" width="1216" height="832">
+  <metadata>lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors
+Negative prompt: text, watermark, people, blurry
+Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940370, Size: 1216x832, Model: sd_xl_base_1.0, VAE: sdxl_vae, Denoising strength: 0.55</metadata>
+  <rect width="1216" height="832" fill="#2c3350"/>
+  <path d="M0 112C365 102 790 122 1216 107V560H0z" fill="#3d4769"/>
+  <path d="M0 224C365 208 790 240 1216 216V560H0z" fill="#596286"/>
+  <path d="M0 336C365 318 790 354 1216 327V560H0z" fill="#8085a0"/>
+  <path d="M0 448C365 466 790 430 1216 457V560H0z" fill="#aba6b2"/>
+  <circle cx="700" cy="210" r="34" fill="#e9e4dc"/>
+  <path d="M557 360h210a9 9 0 0 1 0 18H597a9 9 0 0 0 0-0h-40a9 9 0 0 1 0-18z" fill="#fff" opacity=".1"/>
+  <path d="M847 91h153a9 9 0 0 1 0 18H887a9 9 0 0 0 0-0h-40a9 9 0 0 1 0-18z" fill="#fff" opacity=".1"/>
+  <path d="M419 309h167a9 9 0 0 1 0 18H459a9 9 0 0 0 0-0h-40a9 9 0 0 1 0-18z" fill="#fff" opacity=".1"/>
+  <path d="M188 208h209a9 9 0 0 1 0 18H228a9 9 0 0 0 0-0h-40a9 9 0 0 1 0-18z" fill="#fff" opacity=".1"/>
+  <path d="M0 560L0 529C38 529 38 563 76 563C114 563 114 545 152 545C190 545 190 494 228 494C266 494 266 496 304 496C342 496 342 500 380 500C418 500 418 480 456 480C494 480 494 510 532 510C570 510 570 559 608 559C646 559 646 545 684 545C722 545 722 528 760 528C798 528 798 538 836 538C874 538 874 504 912 504C950 504 950 466 988 466C1026 466 1026 495 1064 495C1102 495 1102 522 1140 522C1178 522 1178 516 1216 516V560z" fill="#666d8c"/>
+  <path d="M0 560L0 535C38 535 38 531 76 531C114 531 114 547 152 547C190 547 190 565 228 565C266 565 266 544 304 544C342 544 342 525 380 525C418 525 418 530 456 530C494 530 494 519 532 519C570 519 570 510 608 510C646 510 646 538 684 538C722 538 722 556 760 556C798 556 798 545 836 545C874 545 874 548 912 548C950 548 950 550 988 550C1026 550 1026 521 1064 521C1102 521 1102 509 1140 509C1178 509 1178 528 1216 528V560z" fill="#4b5375"/>
+  <rect y="560" width="1216" height="272" fill="#3f4868"/>
+  <rect y="640" width="1216" height="192" fill="#353e5b"/>
+  <rect y="730" width="1216" height="102" fill="#2b334d"/>
+  <rect x="661" y="572" width="78" height="5" rx="2.5" fill="#e9e4dc" opacity="0.60"/>
+  <rect x="668" y="592" width="64" height="5" rx="2.5" fill="#e9e4dc" opacity="0.54"/>
+  <rect x="676" y="612" width="49" height="5" rx="2.5" fill="#e9e4dc" opacity="0.48"/>
+  <rect x="679" y="632" width="43" height="5" rx="2.5" fill="#e9e4dc" opacity="0.42"/>
+  <rect x="678" y="652" width="45" height="5" rx="2.5" fill="#e9e4dc" opacity="0.36"/>
+  <rect x="684" y="672" width="31" height="5" rx="2.5" fill="#e9e4dc" opacity="0.30"/>
+  <rect x="687" y="692" width="26" height="5" rx="2.5" fill="#e9e4dc" opacity="0.24"/>
+  <path d="M760 832L720 780L665 755L645 685L600 670L580 630L525 598L490 590L340 586L260 564L0 550V832z" fill="#1a2034"/>
+  <path d="M580 630L525 598L490 590L450 660L470 740L410 832L550 832L560 760L525 700z" fill="#272f47"/>
+  <path d="M340 586L260 564L280 660L240 750L310 710z" fill="#272f47"/>
+  <path d="M790 792L825 712L874 724L930 792z" fill="#1a2034"/>
+  <path d="M910 792L930 742L958 748L990 792z" fill="#1a2034"/>
+  <path d="M430 174L1216 88V218L430 191z" fill="#f5d48a" opacity=".2"/>
+  <path d="M258 594v-65h125v65z" fill="#e4e3e6"/><path d="M248 529l25 -40h95l25 40z" fill="#b0664f"/>
+  <rect x="326" y="550" width="20" height="22" fill="#f5d48a"/>
+  <path d="M375.0 594.0L393.8 215.0H466.2L485.0 594.0z" fill="#e4e3e6"/>
+  <path d="M378.8 518.2L382.5 442.4H477.5L481.2 518.2z" fill="#b0664f"/>
+  <path d="M386.2 366.6L390.0 290.8H470.0L473.8 366.6z" fill="#b0664f"/>
+  <path d="M375.0 594L393.8 215.0H419.1L413.5 594z" fill="#10131f" opacity=".16"/>
+  <rect x="382" y="205" width="95" height="12" fill="#272f47"/>
+  <rect x="406" y="160" width="48" height="46" fill="#f5d48a"/>
+  <path d="M396 161L430 122L464 161z" fill="#b0664f"/>
+</svg>

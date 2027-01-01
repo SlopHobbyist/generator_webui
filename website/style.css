@@ -98,6 +98,10 @@
   background: var(--color-background);
 }
 .generator-gallery { --min: 240px; }
+/* No magnifying glass on hover, as a badge or as the cursor. */
+.generator-gallery > .gallery-item { cursor: pointer; }
+.generator-gallery > .gallery-item::after { content: none; }
+.viewer-seed { color: inherit; font-variant-numeric: tabular-nums; }
 /* Only the wide layout has two panes to divide. */
 .workspace-divider { display: none; }
 .generator-gallery > .gallery-item { aspect-ratio: 1216 / 832; }

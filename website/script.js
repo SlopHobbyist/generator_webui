@@ -262,6 +262,32 @@
     });
   });
 
+  /* --- Image viewer --------------------------------------------------------- */
+  (function () {
+    var viewer = document.querySelector('.lightbox');
+    var image = viewer.querySelector('[data-lightbox-image]');
+    var seed = viewer.querySelector('[data-lightbox-caption]');
+    var download = viewer.querySelector('[data-viewer-download]');
+
+    /* Goes to the Seed box of the tab the viewer was opened from. */
+    seed.addEventListener('click', function () {
+      var value = /\d+/.exec(seed.textContent)[0];
+      document.querySelector('.tab-panel:not([hidden]) [data-seed] .input').value = value;
+      UI.toast('Seed set to ' + value);
+    });
+
+    /* Links to the image file itself, since the metadata is stored inside it.
+       Redrawing the image to save it would lose that. */
+    new MutationObserver(function () { download.href = image.src; })
+      .observe(image, { attributes: true, attributeFilter: ['src'] });
+
+    /* A click on the blank space around the image closes the viewer. */
+    viewer.addEventListener('click', function (event) {
+      if (event.target.closest('img, button, a')) return;
+      viewer.querySelector('[data-lightbox-close]').click();
+    });
+  })();
+
   /* --- Image inputs --------------------------------------------------------- */
   /* One image shows as a preview. The Tagger's input can also take several
      files or a folder, which show as a list. */
