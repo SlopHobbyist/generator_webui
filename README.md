@@ -2,7 +2,7 @@
 
 ## About
 
-Simple webui for 
+Simple webui for "automatic1111 sd-webui-forge-neo" and "lm studio". For local use over LAN.
 
 ## License
 
