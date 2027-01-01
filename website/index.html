@@ -23,8 +23,11 @@
   script.js runs what stays in the page: slider and box pairs, size presets,
   aspect ratio, seed buttons, image inputs, the divider between the panes, the
   image viewer's seed and download buttons, the LoRA and checkpoint grids, the
-  wildcard files and their editor, and tag completion in the prompt boxes.
-  Generate, Interrogate, Unload and the refresh buttons do nothing yet.
+  wildcard files and their editor, tag completion in the prompt boxes, and PNG
+  Info's Send buttons.
+  Generate, Interrogate, Unload and the refresh buttons do nothing yet, and PNG
+  Info does not read a newly chosen image. Whatever fills its Metadata box must
+  fire "input" on it, which is what turns the Send buttons on.
 
   In the grids, data-folder is the file's folder below the models folder and
   data-base is the base model it is for. Leave data-base empty if that is not
@@ -402,6 +405,10 @@
         <textarea class="textarea" id="info-output" rows="14" readonly placeholder="Metadata from the image appears here">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors
 Negative prompt: text, watermark, people, blurry
 Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940367, Size: 1216x832, Model: sd_xl_base_1.0, VAE: sdxl_vae</textarea>
+      </div>
+      <div class="info-send">
+        <button class="button button-outlined" type="button" data-info-send="txt"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#send"/></svg> Send to txt2img</button>
+        <button class="button button-outlined" type="button" data-info-send="img"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#send"/></svg> Send to img2img</button>
       </div>
     </section>
   </div>

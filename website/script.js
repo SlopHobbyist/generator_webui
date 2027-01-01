@@ -135,6 +135,9 @@
       setSize(size[0], size[1]);
     });
 
+    /* For a size that comes from elsewhere on the page. */
+    group.addEventListener('sizeset', function (event) { setSize(event.detail.width, event.detail.height); });
+
     if (lock) {
       lock.addEventListener('click', function () { ratio = Number(width.value) / Number(height.value); });
     }
@@ -1014,6 +1017,121 @@
         if (option) accept(option);
       });
     });
+  })();
+
+  /* --- PNG Info: sending the settings to txt2img or img2img ------------------ */
+  /* This goes before the image inputs, to hear the first "imageschange". */
+  (function () {
+    var panel = document.getElementById('panel-info');
+    var output = document.getElementById('info-output');
+
+    /* Reads the text the backend stores in an image: the prompt, then
+       "Negative prompt:", then one line of settings. Either prompt can take
+       several lines, and a value with a comma in it is in quotes. */
+    function parse(text) {
+      var lines = text.trim().split('\n');
+      var settings = {};
+      var found = 0;
+      lines[lines.length - 1].replace(/\s*(\w[\w \-/]+):\s*("(?:\\.|[^\\"])+"|[^,]*)(?:,|$)/g, function (match, name, value) {
+        settings[name] = value.trim();
+        found++;
+      });
+      /* With so few, it is a prompt that has a colon in it. */
+      if (found < 3) settings = {};
+      else lines.pop();
+
+      var prompts = lines.join('\n').split(/^Negative prompt:/m);
+      return { prompt: prompts[0].trim(), negative: prompts.slice(1).join('').trim(), settings: settings };
+    }
+
+    function send(tab) {
+      var info = parse(output.value);
+      var settings = info.settings;
+      var skipped = [];
+
+      function field(name) { return document.getElementById(tab + '-' + name); }
+
+      function fits(input, value) {
+        return value !== '' && Number(value) >= Number(input.min) && Number(value) <= Number(input.max);
+      }
+
+      /* A setting the image does not have keeps its value in the tab. So does
+         one the tab cannot hold, and the message at the end names it. */
+      function copy(name, write) {
+        if (settings[name] !== undefined && !write(settings[name])) skipped.push(name + ' ' + settings[name]);
+      }
+
+      function number(id) {
+        return function (value) {
+          if (!fits(field(id), value)) return false;
+          setNumber(field(id), Number(value));
+          return true;
+        };
+      }
+
+      function choice(id) {
+        return function (value) {
+          var option = Array.prototype.filter.call(field(id).querySelectorAll('.listbox-option'), function (option) {
+            return option.dataset.value.toLowerCase() === value.toLowerCase();
+          })[0];
+          if (option) option.click();
+          return !!option;
+        };
+      }
+
+      function prompt(id, text) {
+        field(id).value = text;
+        field(id).dispatchEvent(new Event('input', { bubbles: true }));
+      }
+
+      /* Older images have the two in one, such as "DPM++ 2M Karras". */
+      if (settings.Sampler && !settings['Schedule type']) {
+        each('.listbox-option', function (option) {
+          var end = ' ' + option.dataset.value;
+          if (!settings.Sampler.endsWith(end)) return;
+          settings.Sampler = settings.Sampler.slice(0, -end.length);
+          settings['Schedule type'] = option.dataset.value;
+        }, field('scheduler'));
+      }
+
+      prompt('prompt', info.prompt);
+      prompt('negative', info.negative);
+      copy('Sampler', choice('sampler'));
+      copy('Schedule type', choice('scheduler'));
+      copy('Steps', number('steps'));
+      copy('CFG scale', number('cfg'));
+      copy('Batch size', number('batch-size'));
+      copy('Size', function (value) {
+        var size = value.split('x');
+        if (size.length !== 2 || !fits(field('width'), size[0]) || !fits(field('height'), size[1])) return false;
+        field('width').closest('[data-size]').dispatchEvent(new CustomEvent('sizeset', {
+          detail: { width: Number(size[0]), height: Number(size[1]) }
+        }));
+        return true;
+      });
+      copy('Seed', function (value) {
+        if (!/^-?\d+$/.test(value)) return false;
+        field('seed').value = value;
+        return true;
+      });
+      if (field('denoise')) copy('Denoising strength', number('denoise'));
+
+      /* The button goes out of sight with its tab, so the focus moves on. */
+      var button = document.getElementById('tab-' + tab);
+      button.click();
+      button.focus();
+      if (skipped.length) UI.toast('Not copied: ' + skipped.join(', '));
+    }
+
+    function update() {
+      each('[data-info-send]', function (button) { button.disabled = !output.value.trim(); }, panel);
+    }
+
+    each('[data-info-send]', function (button) {
+      button.addEventListener('click', function () { send(button.getAttribute('data-info-send')); });
+    }, panel);
+    output.addEventListener('input', update);
+    panel.querySelector('[data-image-input]').addEventListener('imageschange', update);
   })();
 
   /* --- Image inputs --------------------------------------------------------- */

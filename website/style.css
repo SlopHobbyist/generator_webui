@@ -196,6 +196,8 @@
   padding-block: var(--space-3);
   background: var(--color-background);
 }
+.info-send { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.info-send > .button { flex: 1 1 auto; }
 .generator-gallery { --min: 240px; }
 /* No magnifying glass on hover, as a badge or as the cursor. */
 .generator-gallery > .gallery-item { cursor: pointer; }
@@ -282,6 +284,7 @@
 
   .workspace-text { flex: 1 1 auto; }
   .workspace-text > .textarea { flex: 1 1 auto; resize: none; }
+  .info-send { flex: none; margin-top: var(--space-4); }
 }
 
 /* --- Narrow: the wildcard tree scrolls by itself, so the editor stays near -- */
