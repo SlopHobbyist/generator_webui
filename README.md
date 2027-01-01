@@ -11,7 +11,7 @@ Simple webui for "automatic1111 sd-webui-forge-neo" and "lm studio". For local u
 
 Images are saved by Forge, in its own output folder.
 
-The Civitai tab downloads LoRAs and checkpoints to the `Lora` and `Stable-diffusion` folders below the one given with `--models`. This should be the folder that Forge gets with `--model-ref`. Downloads need an API key, which you get at https://civitai.com/user/account. Put it in a file named `civitai-key.txt` beside this one. Anyone who can open the page can start downloads with it, but the page never shows the key.
+The Download tab gets LoRAs and checkpoints from Civitai, and puts them in the `Lora` and `Stable-diffusion` folders below the one given with `--models`. This should be the folder that Forge gets with `--model-ref`. Downloads need an API key, which you get at https://civitai.com/user/account. Put it in a file named `civitai-key.txt` beside this one. Anyone who can open the page can start downloads with it, but the page never shows the key.
 
 ## License
 

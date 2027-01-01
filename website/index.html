@@ -29,8 +29,8 @@
 
   The wildcards and the tags for completion are files of two Forge extensions,
   sd-dynamic-prompts and a1111-sd-webui-tagcomplete. files.js gets them from
-  backend/server.py, which reads them off the disk. The Civitai tab goes through
-  that server too, which does the downloading.
+  backend/server.py, which reads them off the disk. The Download tab goes
+  through that server too, which does the downloading.
 
   Run "python backend/server.py", then open http://localhost:8000/.
 -->
@@ -60,7 +60,7 @@
     <button class="tab" type="button" role="tab" id="tab-loras" aria-controls="panel-loras" aria-selected="false">LoRAs</button>
     <button class="tab" type="button" role="tab" id="tab-wildcards" aria-controls="panel-wildcards" aria-selected="false">Wildcards</button>
     <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Models</button>
-    <button class="tab" type="button" role="tab" id="tab-civitai" aria-controls="panel-civitai" aria-selected="false">Civitai</button>
+    <button class="tab" type="button" role="tab" id="tab-civitai" aria-controls="panel-civitai" aria-selected="false">Download</button>
   </div>
 
   <!-- ============================================================= txt2img -->
@@ -180,7 +180,7 @@
     <section class="workspace-output" aria-label="txt2img results">
       <div class="generator-submit">
         <div class="generator-actions">
-          <button class="button button-filled button-lg" type="button" data-generate>Generate</button>
+          <button class="button button-filled button-lg" type="button" title="Generate (Ctrl+Enter)" data-generate>Generate</button>
           <button class="button button-filled button-danger button-lg" type="button" data-stop disabled>Stop</button>
         </div>
         <div class="generator-progress" data-progress hidden>
@@ -338,7 +338,7 @@
     <section class="workspace-output" aria-label="img2img results">
       <div class="generator-submit">
         <div class="generator-actions">
-          <button class="button button-filled button-lg" type="button" data-generate>Generate</button>
+          <button class="button button-filled button-lg" type="button" title="Generate (Ctrl+Enter)" data-generate>Generate</button>
           <button class="button button-filled button-danger button-lg" type="button" data-stop disabled>Stop</button>
         </div>
         <div class="generator-progress" data-progress hidden>

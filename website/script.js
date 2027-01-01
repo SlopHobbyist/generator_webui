@@ -1679,6 +1679,24 @@
     stopButton.addEventListener('click', function () { if (stop) stop(); });
   });
 
+  /* Ctrl+Enter generates in the tab that is open. It is heard before the fields
+     get it, since a dropdown has its own use for Enter. */
+  document.addEventListener('keydown', function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key !== 'Enter') return;
+    var button = document.querySelector('.tab-panel:not([hidden]) [data-generate]');
+    /* The page is inert while a dialog or the viewer is over it. */
+    if (!button || button.closest('[inert]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (button.disabled || event.repeat || event.isComposing) return;
+    /* Leaving a field is what makes it take in what was typed, as a click on the
+       button would. A dropdown only closes if the focus stays away. */
+    var field = document.activeElement;
+    button.focus({ preventScroll: true });
+    if (!field.closest('[data-combobox]')) field.focus({ preventScroll: true });
+    button.click();
+  }, true);
+
   /* --- Tagger ------------------------------------------------------------------ */
   (function () {
     var panel = document.getElementById('panel-tagger');
