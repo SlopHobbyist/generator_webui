@@ -594,9 +594,28 @@
         return card;
       }
 
+      /* A folder that holds one model in all is not worth a row, so the model
+         goes in the folder above. The card's tooltip keeps the full path. */
+      function skipSingles() {
+        var counts = new Map();
+        /* "a", "a/b" and "a/b/c" for a card in a/b/c. */
+        function paths(card) {
+          return card.dataset.folder.split('/').filter(Boolean).map(function (name, index, names) {
+            return names.slice(0, index + 1).join('/');
+          });
+        }
+        cards.forEach(function (card) {
+          paths(card).forEach(function (path) { counts.set(path, (counts.get(path) || 0) + 1); });
+        });
+        cards.forEach(function (card) {
+          card.dataset.folder = paths(card).filter(function (path) { return counts.get(path) > 1; }).pop() || '';
+        });
+      }
+
       fillLibrary[key] = function (items) {
         previews.disconnect();
         cards = items.map(makeCard);
+        skipSingles();
         grid.replaceChildren.apply(grid, cards);
         buildFolders();
         refresh();
@@ -1625,6 +1644,14 @@
     };
     each('[data-refresh]', function (button) {
       button.addEventListener('click', function () { busy(button, REFRESH[button.getAttribute('data-refresh')]); });
+    });
+
+    var unload = document.querySelector('[data-unload-models]');
+    unload.addEventListener('click', function () {
+      busy(unload, async function () {
+        await Forge.unloadModels();
+        UI.toast('Models unloaded from VRAM');
+      });
     });
   })();
 

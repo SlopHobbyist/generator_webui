@@ -175,6 +175,16 @@
   /* Stops whatever Forge is working on, which may be someone else's task. */
   function interrupt() { return post('/sdapi/v1/interrupt'); }
 
+  /* Frees the VRAM that the checkpoint, VAE and text encoders take up. The next
+     image loads them again. Forge would do this in the middle of an image too,
+     and spoil it, so this looks first. */
+  async function unloadModels() {
+    var state = (await get('/sdapi/v1/progress?skip_current_image=true')).state;
+    var waiting = (await get('/internal/pending-tasks')).size;
+    if (state.job || waiting) throw new Error('Forge is busy. Unload once it has finished.');
+    await post('/sdapi/v1/unload-checkpoint');
+  }
+
   async function pngInfo(file) {
     return (await post('/sdapi/v1/png-info', { image: await dataURL(file) })).info || '';
   }
@@ -238,6 +248,7 @@
     generate: generate,
     progress: progress,
     interrupt: interrupt,
+    unloadModels: unloadModels,
     pngInfo: pngInfo,
     interrogators: interrogators,
     interrogate: interrogate,
