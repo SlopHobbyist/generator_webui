@@ -456,9 +456,11 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
         <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search"/></svg>
         <input type="search" placeholder="Search checkpoints" aria-label="Search checkpoints" autocomplete="off" spellcheck="false" data-library-search>
       </div>
-      <button class="button button-icon" type="button" aria-label="Refresh checkpoint list" title="Refresh checkpoint list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
       <label class="switch library-works"><input type="checkbox" role="switch" data-library-works><span class="switch-track"><span class="switch-thumb"></span></span><span class="text-truncate">Same base model as <span data-checkpoint-name></span></span></label>
-      <label class="switch"><input type="checkbox" role="switch" data-library-show-folders><span class="switch-track"><span class="switch-thumb"></span></span><span>Folders</span></label>
+      <div class="library-bar-end">
+        <label class="switch"><input type="checkbox" role="switch" data-library-show-folders><span class="switch-track"><span class="switch-thumb"></span></span><span>Folders</span></label>
+        <button class="button button-icon" type="button" aria-label="Refresh checkpoint list" title="Refresh checkpoint list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
+      </div>
     </div>
     <p class="library-status text-body-2 text-muted" role="status"></p>
     <div class="library-body">
@@ -504,9 +506,11 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
         <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search"/></svg>
         <input type="search" placeholder="Search LoRAs" aria-label="Search LoRAs" autocomplete="off" spellcheck="false" data-library-search>
       </div>
-      <button class="button button-icon" type="button" aria-label="Refresh LoRA list" title="Refresh LoRA list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
       <label class="switch library-works"><input type="checkbox" role="switch" data-library-works><span class="switch-track"><span class="switch-thumb"></span></span><span class="text-truncate">Works with <span data-checkpoint-name></span></span></label>
-      <label class="switch"><input type="checkbox" role="switch" data-library-show-folders><span class="switch-track"><span class="switch-thumb"></span></span><span>Folders</span></label>
+      <div class="library-bar-end">
+        <label class="switch"><input type="checkbox" role="switch" data-library-show-folders><span class="switch-track"><span class="switch-thumb"></span></span><span>Folders</span></label>
+        <button class="button button-icon" type="button" aria-label="Refresh LoRA list" title="Refresh LoRA list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
+      </div>
     </div>
     <p class="library-status text-body-2 text-muted" role="status"></p>
     <div class="library-body">
