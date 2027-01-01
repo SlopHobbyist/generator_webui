@@ -294,7 +294,7 @@
     });
   })();
 
-  /* --- LoRA and checkpoint grids --------------------------------------------- */
+  /* --- LoRA, wildcard and checkpoint grids ------------------------------------ */
   (function () {
     var checkpointBox = document.getElementById('checkpoint');
     var refreshers = [];
@@ -302,6 +302,10 @@
     function refresh() { refreshers.forEach(function (run) { run(); }); }
 
     function titleOf(card) { return card.querySelector('.library-title').textContent; }
+
+    /* Two folders can each hold a file of the same name, so a wildcard goes by
+       its path. */
+    function pathOf(card) { return (card.dataset.folder ? card.dataset.folder + '/' : '') + titleOf(card); }
 
     /* --- What is selected --- */
     /* The dropdown in the Models tab holds the checkpoint, so the two always
@@ -319,20 +323,44 @@
       return base;
     }
 
-    /* A LoRA is selected by its tag in the positive prompt, which is where the
-       backend reads it. That is the prompt of txt2img or img2img, whichever was
-       open last. */
-    var TAG = /\s*<lora:([^:>]+)[^>]*>/g;
+    /* A LoRA or a wildcard is selected by its tag in the positive prompt, which
+       is where the backend reads it. That is the prompt of txt2img or img2img,
+       whichever was open last. */
     var target = { name: 'txt2img', prompt: document.getElementById('txt-prompt') };
 
-    function promptLoras() {
-      var names = [];
-      target.prompt.value.replace(TAG, function (tag, name) { names.push(name); });
-      return names;
+    /* "tag" matches any tag of this kind, along with what goes when the tag is
+       removed, and captures the name. "add" returns the prompt with a tag for
+       the name at its end, and "lead" is what may be left over at the start. */
+    function promptKind(nameOf, tag, lead, add) {
+      function names() {
+        var found = [];
+        target.prompt.value.replace(tag, function (match, name) { found.push(name); });
+        return found;
+      }
+
+      return {
+        nameOf: nameOf,
+        selected: names,
+        toggle: function (name) {
+          var prompt = target.prompt;
+          if (names().indexOf(name) > -1) {
+            prompt.value = prompt.value.replace(tag, function (match, other) {
+              return other === name ? '' : match;
+            }).replace(lead, '');
+          } else {
+            prompt.value = add(prompt.value.replace(/\s+$/, ''), name);
+          }
+          prompt.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        note: function () {
+          return ' · ' + (names().length || 'none') + ' in the ' + target.name + ' prompt';
+        }
+      };
     }
 
     var KINDS = {
       checkpoints: {
+        nameOf: titleOf,
         selected: function () { return [currentCheckpoint()]; },
         toggle: function (name) {
           each('.listbox-option', function (option) {
@@ -341,24 +369,22 @@
         },
         note: function () { return ''; }
       },
-      loras: {
-        selected: promptLoras,
-        toggle: function (name) {
-          var prompt = target.prompt;
-          if (promptLoras().indexOf(name) > -1) {
-            prompt.value = prompt.value.replace(TAG, function (tag, other) {
-              return other === name ? '' : tag;
-            }).replace(/^\s+/, '');
-          } else {
-            prompt.value = (prompt.value.replace(/\s+$/, '') + ' <lora:' + name + ':1>').replace(/^\s+/, '');
-          }
-          prompt.dispatchEvent(new Event('input', { bubbles: true }));
-        },
-        note: function () {
-          return ' · ' + (promptLoras().length || 'none') + ' in the ' + target.name + ' prompt';
-        }
-      }
+      loras: promptKind(titleOf, /\s*<lora:([^:>]+)[^>]*>/g, /^\s+/, function (text, name) {
+        return (text + ' <lora:' + name + ':1>').replace(/^\s+/, '');
+      }),
+      /* A line of the file takes the tag's place, so it is set off by commas
+         as any other part of the prompt is. */
+      wildcards: promptKind(pathOf, /(?:\s*,)?\s*__(\S+?)__/g, /^[\s,]+/, function (text, name) {
+        return text + (!text ? '' : /,$/.test(text) ? ' ' : ', ') + '__' + name + '__';
+      })
     };
+
+    /* Under a wildcard's name: its folder, and how many lines it picks from. */
+    each('.wildcard-card', function (card) {
+      var count = card.querySelector('.wildcard-lines').textContent.trim().split('\n').length;
+      card.querySelector('.wildcard-about').textContent =
+        (card.dataset.folder ? card.dataset.folder + ' · ' : '') + count + (count === 1 ? ' line' : ' lines');
+    });
 
     [['txt2img', 'panel-txt', 'txt-prompt'], ['img2img', 'panel-img', 'img-prompt']].forEach(function (tab) {
       var panel = document.getElementById(tab[1]);
@@ -383,6 +409,8 @@
     /* "ink wash" finds ink_wash_xl. */
     function words(text) { return text.toLowerCase().split(/[\s_.-]+/).filter(Boolean); }
 
+    /* The wildcards have no base model to filter by, and their folders always
+       show, so that tab has neither switch. */
     each('[data-library]', function (root) {
       var key = root.getAttribute('data-library');
       var noun = root.getAttribute('data-noun');
@@ -489,13 +517,13 @@
           var title = words(titleOf(card)).join(' ');
           return wanted.every(function (word) { return title.indexOf(word) > -1; }) &&
             /* One with no known base model might work, so it stays. */
-            (!works.checked || !base || !card.dataset.base || card.dataset.base === base);
+            (!works || !works.checked || !base || !card.dataset.base || card.dataset.base === base);
         });
         var shown = matches.filter(function (card) { return inside(card.dataset.folder, folder); });
 
         cards.forEach(function (card) {
           card.hidden = shown.indexOf(card) < 0;
-          card.setAttribute('aria-pressed', String(selected.indexOf(titleOf(card)) > -1));
+          card.setAttribute('aria-pressed', String(selected.indexOf(kind.nameOf(card)) > -1));
         });
         folders.forEach(function (entry) {
           var count = matches.filter(function (card) { return inside(card.dataset.folder, entry.path); }).length;
@@ -505,7 +533,7 @@
         });
 
         each('[data-checkpoint-name]', function (label) { label.textContent = currentCheckpoint(); }, root);
-        nav.hidden = !showFolders.checked;
+        nav.hidden = Boolean(showFolders) && !showFolders.checked;
         grid.hidden = !shown.length;
         empty.hidden = shown.length > 0;
         var text = (shown.length < cards.length ? shown.length + ' of ' : '') +
@@ -514,23 +542,26 @@
       }
 
       cards.forEach(function (card) {
-        var title = titleOf(card);
-        card.title = (card.dataset.folder ? card.dataset.folder + '/' : '') + title;
-        card.addEventListener('click', function () { kind.toggle(title); });
+        card.title = pathOf(card);
+        card.addEventListener('click', function () { kind.toggle(kind.nameOf(card)); });
       });
-      remember(works, 'generator-' + key + '-works');
-      remember(showFolders, 'generator-' + key + '-folders');
       search.addEventListener('input', show);
-      works.addEventListener('change', show);
-      showFolders.addEventListener('change', function () {
-        /* With the list gone, nothing would say that a folder is open. */
-        if (!showFolders.checked) folder = '';
-        show();
-      });
+      if (works) {
+        remember(works, 'generator-' + key + '-works');
+        works.addEventListener('change', show);
+      }
+      if (showFolders) {
+        remember(showFolders, 'generator-' + key + '-folders');
+        showFolders.addEventListener('change', function () {
+          /* With the list gone, nothing would say that a folder is open. */
+          if (!showFolders.checked) folder = '';
+          show();
+        });
+      }
       root.querySelector('[data-library-clear]').addEventListener('click', function () {
         search.value = '';
         folder = '';
-        if (works.checked) works.click();
+        if (works && works.checked) works.click();
         show();
         search.focus();
       });

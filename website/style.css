@@ -45,7 +45,7 @@
 .models-chips { margin-top: var(--space-2); }
 .models-chips:empty { display: none; }
 
-/* --- LoRA and checkpoint grids --------------------------------------------- */
+/* --- LoRA, wildcard and checkpoint grids ------------------------------------ */
 .library {
   display: flex;
   flex-direction: column;
@@ -114,6 +114,24 @@
 .library-fold { flex: none; }
 .library-fold > .icon { transition: transform var(--duration-fast) var(--ease-standard); }
 .library-fold[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+
+/* A wildcard's card shows the start of its text file in place of an image. */
+#panel-wildcards .library-grid { --library-card: 220px; }
+/* With no switches in the bar, the refresh button fits beside the search. */
+#panel-wildcards .search { flex-basis: 200px; }
+.wildcard-card { position: relative; gap: var(--space-1); padding: var(--space-3); }
+.wildcard-card > .library-title { flex: none; padding: 0; padding-inline-end: var(--space-6); font-weight: 500; }
+.wildcard-about { overflow-wrap: anywhere; }
+.wildcard-lines {
+  margin-top: var(--space-1);
+  overflow: hidden;
+  /* Four lines, each cut short with an ellipsis. */
+  max-height: calc(4em * var(--type-body-2-line));
+  font-size: var(--type-body-2-size);
+  line-height: var(--type-body-2-line);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
 
 /* --- Fields --------------------------------------------------------------- */
 .generator-negative { min-height: 72px; }
