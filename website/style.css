@@ -1,10 +1,14 @@
 /* Layout for the generator page. Everything visual comes from the Wavefront
-   kit; this file only arranges its components and reads its tokens. */
+   kit; this file only arranges its components and reads its tokens. The frame
+   is that of the simple web tools: the tabs, the controls and the folders are
+   one flat plane, and what the page is for is the step that stands out from
+   it. */
 
-/* --field-height is what the kit's text fields come to: one line of text and
-   their padding. */
+/* --field-height is as tall as the kit's buttons, which is less than its own
+   fields. --row is a row of a folder list. */
 :root {
-  --field-height: 45px;
+  --field-height: var(--size-control);
+  --row: 32px;
   /* The controls' share of the window. Dragging the divider changes it, and
      script.js reads the two limits. */
   --split: 58%;
@@ -18,36 +22,46 @@
 }
 #panel-wildcards { --folders: 300px; }
 
-/* --- Tabs ----------------------------------------------------------------- */
+/* --- Head ----------------------------------------------------------------- */
+/* The tabs are the tools' menu bar. */
+body.page { background: var(--color-surface); }
 .app:focus { outline: none; }
-.app-tabs { margin-inline: var(--size-gutter); }
-/* On a narrow screen the row scrolls. Without this the tabs are squeezed until
+.app > .banner { background: var(--color-surface-sunken); }
+.head { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-1) var(--space-2); }
+.app-tabs { flex: 0 1 auto; min-width: 0; border: 0; }
+/* On a narrow screen the row scrolls. Without "flex" the tabs are squeezed until
    their names are cut off. */
-.app-tabs > .tab { flex: none; }
+.app-tabs > .tab { flex: none; min-height: var(--size-control-sm); padding-inline: var(--space-2); border-radius: var(--radius-sm); color: var(--color-on-surface); font-size: var(--type-body-2-size); font-weight: var(--weight-regular); }
+.app-tabs > .tab[aria-selected="true"] { background: var(--color-surface-hover); }
+.app-tabs > .tab:focus-visible { outline-offset: -2px; }
+.app-tabs > .tabs-indicator { display: none; }
+.head-title { flex: 1 1 0; min-width: 0; padding-inline-end: var(--space-2); text-align: end; }
+/* The tabs need the room. */
+@media (max-width: 1024px) { .head-title { display: none; } }
 
 /* --- Workspace: controls, then output -------------------------------------- */
 .workspace {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4) var(--size-gutter) var(--size-gutter);
+  padding: 0 var(--space-2) var(--space-2);
 }
 .workspace-fields {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-2);
 }
 /* A card clips by default, which would cut off an open dropdown. */
 .workspace-controls,
-.models-card { overflow: visible; }
+.models-card { overflow: visible; background: none; }
 /* Dissolved on a narrow screen, so that Generate can stick to the foot of
    the window for the whole length of the page. */
 .workspace-output { display: contents; }
 
 /* --- Settings ------------------------------------------------------------- */
-.models { padding: var(--space-4) var(--size-gutter) var(--size-gutter); }
-.models-card { max-width: 640px; gap: var(--space-4); padding: var(--space-4); }
+.models { margin: 0 var(--space-2) var(--space-2); padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-background); }
+.models-card { max-width: 640px; gap: var(--space-4); }
 .models-chips { margin-top: var(--space-2); }
 .models-chips:empty { display: none; }
 
@@ -55,16 +69,15 @@
 .library {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--size-gutter) var(--size-gutter);
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
 }
 .library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
-/* The fills a field has on a card. On the bare page the kit's are too faint. */
-.library-bar > .search { flex: 1 1 280px; background: var(--step-3); }
-.library-bar > .search:focus-within { background: var(--step-4); }
+.library-bar > .search { flex: 1 1 280px; }
 /* Keeps the refresh button beside the Folders switch when the bar wraps. */
 .library-bar-end { display: flex; align-items: center; gap: var(--space-2); }
 .library-works { min-width: 0; }
+.library-status { padding-inline: var(--space-2); font-size: var(--type-caption-size); font-variant-numeric: tabular-nums; }
 .library-works[hidden],
 .banner[hidden] { display: none; }
 .library-body { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -80,6 +93,13 @@
   align-content: start;
   gap: var(--space-3);
 }
+/* What stands out from the frame. */
+.library-grid,
+.library-empty,
+.wildcard-blank,
+.wildcard-editor,
+.civitai-downloads { border-radius: var(--radius-md); background: var(--color-background); }
+.library-grid { padding: var(--space-3); }
 .library-card { padding: 0; border: 0; font: inherit; text-align: start; }
 .library-preview {
   position: relative;
@@ -113,8 +133,11 @@
 
 .library-folder { display: flex; align-items: center; }
 .library-folder > .tree-leaf { flex: 1 1 auto; min-width: 0; padding-left: var(--space-2); border: 0; background: none; color: inherit; text-align: start; }
+.library-folders .tree-leaf,
+.library-folders .tree-item > summary { min-height: var(--row); font-size: var(--type-body-size); }
+.library-folder > .library-fold { width: var(--row); height: var(--row); }
 /* Lines up with the folders that have an arrow. */
-.library-folder > .tree-leaf:first-child { margin-left: var(--size-control); }
+.library-folder > .tree-leaf:first-child { margin-left: var(--row); }
 .tree > li:first-child > .library-folder > .tree-leaf { margin-left: 0; }
 .library-folder > .tree-leaf:hover { background: rgba(var(--rgb-on-surface), var(--state-hover)); }
 .library-folder > .tree-leaf[aria-pressed="true"] { background: var(--color-primary-soft); color: var(--color-primary-text); }
@@ -146,13 +169,17 @@
 .wildcard-name { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .wildcard-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .wildcard-text { height: 60dvh; resize: none; font-family: var(--font-mono); }
+/* Written on the page itself, as in the text editor. */
+.wildcard-editor > .wildcard-text,
+.wildcard-editor > .wildcard-text:focus { padding: var(--space-2) 0; background: none !important; }
 
 /* --- Civitai -------------------------------------------------------------- */
 .civitai-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-/* The same fills as the search field beside them. */
-.civitai-filters > .select { width: auto; max-width: 100%; background-color: var(--step-3); }
-.civitai-filters > .select:hover,
-.civitai-filters > .select:focus { background-color: var(--step-4); }
+.civitai-filters > .select { width: auto; max-width: 100%; }
+.civitai-filters .button { min-height: var(--field-height); }
+/* The same fill as the fields beside it. */
+.civitai-filters > .segmented { background: var(--color-surface-sunken); }
+.civitai-filters > .segmented > .button:hover { background: var(--color-surface-hover); }
 .civitai-card.is-here .library-check { display: block; }
 .civitai-note {
   display: block;
@@ -182,6 +209,13 @@
 .civitai-text { margin-top: var(--space-1); white-space: pre-line; overflow-wrap: anywhere; font-size: var(--type-body-2-size); }
 
 /* --- Fields --------------------------------------------------------------- */
+.input, .select { min-height: var(--field-height); padding-block: 7px; }
+.number-input-field { min-height: var(--field-height); padding-block: 0; }
+/* Two of them, one above the other, are as tall as the field. */
+.number-step > .icon { font-size: 18px; }
+.input-group { min-height: var(--field-height); }
+.input-group > .button-icon { width: var(--field-height); height: var(--field-height); }
+.search { height: var(--field-height); padding-inline: var(--space-3); }
 .generator-negative { min-height: 72px; }
 /* Inline, as it is by default, it would leave a gap below itself. */
 .combobox > .textarea { display: block; }
@@ -243,8 +277,9 @@
   position: sticky;
   bottom: 0;
   z-index: var(--layer-raised);
-  padding-block: var(--space-3);
-  background: var(--color-background);
+  margin-inline: calc(var(--space-2) * -1);
+  padding: var(--space-2);
+  background: var(--color-surface);
 }
 .generator-actions { display: flex; gap: var(--space-2); }
 .generator-actions > [data-generate] { flex: 1 1 auto; }
@@ -267,10 +302,12 @@
 
 /* --- Wide: one screen, two panes that scroll on their own ------------------ */
 @media (min-width: 1025px) {
+  /* The kit's script makes room for a scrollbar inline. */
+  html { overflow-y: hidden; padding-right: 0 !important; }
   body.page { height: 100dvh; min-height: 0; }
 
   .app { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-  .app-tabs,
+  .head,
   .app > .banner { flex: none; }
   .workspace {
     display: grid;
@@ -278,32 +315,35 @@
     min-height: 0;
     grid-template:
       minmax(0, 1fr) /
-      clamp(var(--controls-min), var(--split), 100% - var(--space-5) - var(--output-min))
-      var(--space-5)
+      clamp(var(--controls-min), var(--split), 100% - var(--space-2) - var(--output-min))
+      var(--space-2)
       minmax(0, 1fr);
     gap: 0;
   }
   .workspace-controls { grid-area: 1 / 1; overflow: hidden; }
   .models { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   /* The search stays put while the folders and the grid scroll. */
-  .library { flex: 1 1 auto; min-height: 0; padding-bottom: 0; }
+  .library { flex: 1 1 auto; min-height: 0; padding-bottom: var(--space-1); }
   .library-body { flex: 1 1 auto; flex-direction: row; gap: 0; min-height: 0; }
-  .library-folders { flex: 0 0 clamp(var(--folders-min), var(--folders), 100% - var(--space-5) - var(--folders-rest-min)); }
+  .library-folders { flex: 0 0 clamp(var(--folders-min), var(--folders), 100% - var(--space-2) - var(--folders-rest-min)); }
+  .library-bar { flex: none; }
+  /* The foot of the page, as in the file manager. */
+  .library-status { order: 1; flex: none; min-height: 18px; }
   .library-grid, .library-empty { flex: 1 1 0; min-width: 0; }
   .library-grid { --library-card: 184px; }
-  /* The margin and padding cancel out. They leave room for the focus ring,
-     which a scroller would cut off. */
   .library-folders,
-  .library-grid { overflow-y: auto; overscroll-behavior: contain; margin: -4px -4px 0; padding: 4px 4px var(--size-gutter); }
+  .library-grid { overflow-y: auto; overscroll-behavior: contain; }
+  /* Leaves room for the focus ring, which a scroller would cut off. */
+  .library-folders { padding: 4px; }
   .wildcard-blank,
   .wildcard-editor { flex: 1 1 0; min-width: 0; }
-  .wildcard-editor { margin-bottom: var(--size-gutter); }
   .wildcard-text { flex: 1 1 auto; height: auto; min-height: 0; }
-  .workspace-output { grid-area: 1 / 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .workspace-output { grid-area: 1 / 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-background); }
 
   /* Fills the gap between the panes, so there is plenty to grab. */
   .pane-divider {
     grid-area: 1 / 2;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -315,17 +355,20 @@
     width: 4px;
     height: 48px;
     border-radius: var(--radius-pill);
-    background: var(--color-on-surface-faint);
+    background: transparent;
     transition: background-color var(--duration-fast) var(--ease-standard),
                 height var(--duration-fast) var(--ease-standard);
   }
+  /* Easier to grab than the gap is wide. Not over the pane before it, which
+     has its scrollbar there. */
+  .pane-divider::after { content: ''; position: absolute; inset: 0 calc(var(--space-2) * -1) 0 0; z-index: var(--layer-raised); }
+  /* A finger cannot find it by pointing at it. */
+  @media (pointer: coarse) { .pane-divider::before { background: var(--color-on-surface-faint); } }
   .pane-divider:hover::before,
   .pane-divider:focus-visible::before,
   .pane-divider.is-dragging::before { height: 96px; background: var(--color-primary); }
   .pane-divider:focus { outline: none; }
-  /* The margin leaves out what the list and the grid have for focus rings, so
-     the list's scrollbar can still be grabbed. */
-  .library-body > .pane-divider { flex: none; width: calc(var(--space-5) - 8px); margin-inline: 4px; }
+  .library-body > .pane-divider { flex: none; width: var(--space-2); }
   .library-folders[hidden] ~ .pane-divider { display: none; }
   /* Keeps the cursor while a drag runs ahead of the divider. */
   .is-resizing, .is-resizing * { cursor: col-resize !important; user-select: none; }
@@ -338,18 +381,31 @@
   }
   /* The kit widens a scroller's end padding inline to make room for its
      scrollbar. This padding already has the room. */
-  .workspace-fields { flex: 1 1 auto; padding-inline-end: var(--space-4) !important; }
-  .generator-submit { position: static; flex: none; padding-block: 0 var(--space-4); }
+  .workspace-fields { flex: 1 1 auto; padding-inline-end: var(--space-3) !important; }
+  .generator-submit { position: static; flex: none; margin-inline: 0; padding: 0 0 var(--space-3); background: none; }
   /* Rows keep the images' full height and scroll. By default they would be
      squeezed to fit the pane, and the images would overlap. */
   .generator-gallery { align-content: start; grid-auto-rows: max-content; }
 
   .workspace-text { flex: 1 1 auto; }
   .workspace-text > .textarea { flex: 1 1 auto; resize: none; }
-  .info-send { flex: none; margin-top: var(--space-4); }
+  .info-send { flex: none; margin-top: var(--space-3); }
 }
 
 /* --- Narrow: the wildcard tree scrolls by itself, so the editor stays near -- */
 @media (max-width: 1024px) {
   #panel-wildcards .library-folders { max-height: 40dvh; overflow-y: auto; }
+}
+
+/* --- Fingers -------------------------------------------------------------- */
+/* Safari on a phone zooms in on any field whose text is smaller than this. */
+@media (pointer: coarse) {
+  :root { --row: 44px; --field-height: var(--size-touch); }
+  .app-tabs > .tab { min-height: 36px; }
+  .input, .select, .textarea, .number-input-field, .search > input { font-size: 16px; }
+}
+
+@media (forced-colors: active) {
+  .workspace-output, .library-grid, .wildcard-editor, .models, .civitai-downloads { border: 1px solid CanvasText; }
+  .app-tabs > .tab[aria-selected="true"], .library-folder > .tree-leaf[aria-pressed="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
 }

@@ -359,7 +359,7 @@
         var width = roomIn(document.querySelector('.workspace'));
         return {
           min: token('--controls-min') / width * 100,
-          max: (width - token('--space-5') - token('--output-min')) / width * 100,
+          max: (width - token('--space-2') - token('--output-min')) / width * 100,
           pixels: width / 100
         };
       }
@@ -385,7 +385,7 @@
         limits: function () {
           return {
             min: token('--folders-min'),
-            max: roomIn(library) - token('--space-5') - token('--folders-rest-min'),
+            max: roomIn(library) - token('--space-2') - token('--folders-rest-min'),
             pixels: 1
           };
         }
@@ -525,6 +525,12 @@
     });
     /* Heard from the panel, since the dropdown is replaced when it is filled. */
     document.getElementById('panel-models').addEventListener('change', refresh);
+
+    /* At the top of the page. */
+    refreshers.push(function () {
+      document.querySelector('[data-title]').textContent =
+        (currentCheckpoint() || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+    });
 
     each('[data-library]', function (root) {
       var key = root.getAttribute('data-library');

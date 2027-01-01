@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generator WebUI</title>
 <meta name="description" content="Image generation panel for a Stable Diffusion backend.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e2021'/%3E%3Cpath d='M6 24l7-10 5 7 3-4 5 7z' fill='%232196f3'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%2393999f'/%3E%3C/svg%3E">
-<!-- Dark only. The kit would put back a theme stored by an earlier version of
-     this page, so that is dropped before the kit's script runs. -->
-<script>try{localStorage.removeItem('design-language-theme')}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e2021'/%3E%3Cpath d='M6 24l7-10 5 7 3-4 5 7z' fill='%232196f3'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%23737b82'/%3E%3C/svg%3E">
+<!-- Dark only. The kit applies the theme it finds in storage, which another
+     page on this address may have set, so its answer is put back. -->
+<meta name="color-scheme" content="dark">
+<script>new MutationObserver(()=>{const root=document.documentElement;if(root.dataset.theme!=='dark')root.dataset.theme='dark'}).observe(document.documentElement,{attributeFilter:['data-theme']})</script>
 <!-- Puts the divider where the visitor dragged it, before first paint.
      script.js stores the position. -->
 <script>try{const split=parseFloat(localStorage.getItem('generator-split'));if(split)document.documentElement.style.setProperty('--split',split+'%')}catch(e){}</script>
@@ -44,6 +45,8 @@
 </svg>
 
 <main class="app" id="main" tabindex="-1" data-tabs>
+  <h1 class="visually-hidden">Generator WebUI</h1>
+  <noscript><p>Generator WebUI needs JavaScript to run.</p></noscript>
 
   <div class="banner" role="alert" data-offline hidden>
     <svg class="icon text-primary" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#cloud_off"/></svg>
@@ -51,16 +54,20 @@
     <div class="banner-actions"><button class="button button-text" type="button">Retry</button></div>
   </div>
 
-  <div class="tabs app-tabs" role="tablist" aria-label="Tools">
-    <button class="tab" type="button" role="tab" id="tab-txt" aria-controls="panel-txt" aria-selected="true">txt2img</button>
-    <button class="tab" type="button" role="tab" id="tab-img" aria-controls="panel-img" aria-selected="false">img2img</button>
-    <button class="tab" type="button" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false">PNG Info</button>
-    <button class="tab" type="button" role="tab" id="tab-tagger" aria-controls="panel-tagger" aria-selected="false">Tagger</button>
-    <button class="tab" type="button" role="tab" id="tab-checkpoints" aria-controls="panel-checkpoints" aria-selected="false">Checkpoints</button>
-    <button class="tab" type="button" role="tab" id="tab-loras" aria-controls="panel-loras" aria-selected="false">LoRAs</button>
-    <button class="tab" type="button" role="tab" id="tab-wildcards" aria-controls="panel-wildcards" aria-selected="false">Wildcards</button>
-    <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Settings</button>
-    <button class="tab" type="button" role="tab" id="tab-civitai" aria-controls="panel-civitai" aria-selected="false">Download</button>
+  <div class="head">
+    <div class="tabs app-tabs" role="tablist" aria-label="Tools">
+      <button class="tab" type="button" role="tab" id="tab-txt" aria-controls="panel-txt" aria-selected="true">txt2img</button>
+      <button class="tab" type="button" role="tab" id="tab-img" aria-controls="panel-img" aria-selected="false">img2img</button>
+      <button class="tab" type="button" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false">PNG Info</button>
+      <button class="tab" type="button" role="tab" id="tab-tagger" aria-controls="panel-tagger" aria-selected="false">Tagger</button>
+      <button class="tab" type="button" role="tab" id="tab-checkpoints" aria-controls="panel-checkpoints" aria-selected="false">Checkpoints</button>
+      <button class="tab" type="button" role="tab" id="tab-loras" aria-controls="panel-loras" aria-selected="false">LoRAs</button>
+      <button class="tab" type="button" role="tab" id="tab-wildcards" aria-controls="panel-wildcards" aria-selected="false">Wildcards</button>
+      <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Settings</button>
+      <button class="tab" type="button" role="tab" id="tab-civitai" aria-controls="panel-civitai" aria-selected="false">Download</button>
+    </div>
+    <!-- The checkpoint that is picked. -->
+    <h2 class="head-title text-heading-3 text-truncate" data-title></h2>
   </div>
 
   <!-- ============================================================= txt2img -->
