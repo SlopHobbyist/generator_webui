@@ -1,75 +1,142 @@
 /* Layout for the generator page. Everything visual comes from the Wavefront
    kit; this file only arranges its components and reads its tokens. */
 
-.generator {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-  padding: 0 var(--size-gutter) var(--size-gutter);
+/* What the kit's text fields come to: one line of text and their padding. */
+:root { --field-height: 45px; }
+
+/* --- Top bar -------------------------------------------------------------- */
+/* Taller than the kit's bar, because it holds labeled fields. */
+.app-bar {
+  position: relative;
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: var(--space-3);
 }
+/* Under the title on a narrow screen, beside it on a wide one. */
+.app-models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  order: 1;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.app-checkpoint { flex: 1 1 100%; }
+.app-modules { flex: 1 1 0; }
+.app-chips { flex: 1 1 100%; }
+.app-chips:empty { display: none; }
 
-/* --- Settings ------------------------------------------------------------- */
-/* .card clips its overflow, which would stop the Generate bar from sticking
-   to the window on a narrow screen. */
-.generator-settings { overflow: visible; }
+/* --- Tabs ----------------------------------------------------------------- */
+.app:focus { outline: none; }
+.app-tabs { margin-inline: var(--size-gutter); }
 
-.generator-fields {
+/* --- Workspace: controls, then output -------------------------------------- */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--size-gutter) var(--size-gutter);
+}
+.workspace-fields {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-4);
 }
+/* Dissolved on a narrow screen, so that Generate can stick to the foot of
+   the window for the whole length of the page. */
+.workspace-output { display: contents; }
+
+/* --- Fields --------------------------------------------------------------- */
 .generator-negative { min-height: 72px; }
 
-.generator-size,
 .generator-pair,
-.generator-seed { display: grid; align-items: end; }
-.generator-size { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); }
-.generator-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.generator-seed { grid-template-columns: minmax(0, 1fr) 96px; gap: var(--space-4); }
+.generator-dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-4);
+}
+.generator-dimensions.has-lock {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.generator-size { display: flex; flex-direction: column; gap: var(--space-4); }
+.generator-preset,
+.field-with-button { display: flex; align-items: flex-end; gap: var(--space-2); }
+.generator-preset > .field { flex: 1 1 auto; }
+.generator-preset > .button { flex: none; min-height: var(--field-height); }
+/* Centers an icon button on the field beside it, below the field's label. */
+.app-models > .button-icon,
+.field-with-button > .button-icon,
+.generator-dimensions > .button-icon { margin-bottom: calc((var(--field-height) - var(--size-touch)) / 2); }
 
-/* Always in reach: pinned to the window on a narrow screen, and to the foot
-   of the settings pane on a wide one. */
+.slider-row > .number-input { flex: none; width: 104px; }
+.input-group[data-seed] { padding-inline-end: var(--space-1); gap: 0; }
+
+/* --- Image input ---------------------------------------------------------- */
+.image-input { display: flex; flex-direction: column; gap: var(--space-2); }
+.image-input > .field-label { margin-bottom: 0; }
+.image-input > .segmented { display: flex; }
+.image-input > .segmented > .button { flex: 1 1 0; }
+.image-input > .file-drop { min-height: 168px; }
+.image-input.has-preview > .file-drop { padding: var(--space-2); }
+.image-input-preview { max-width: 100%; max-height: 240px; border-radius: var(--radius-sm); }
+.image-input-prompt { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.image-input-preview[hidden],
+.image-input-prompt[hidden] { display: none; }
+.image-input > .file-list { max-height: 264px; overflow-y: auto; }
+.image-input > .file-list:empty { display: none; }
+.image-input .file-item { flex: none; }
+.image-input-thumb { flex: none; width: 36px; height: 36px; object-fit: cover; border-radius: var(--radius-xs); }
+
+/* --- Output --------------------------------------------------------------- */
 .generator-submit {
   position: sticky;
   bottom: 0;
   z-index: var(--layer-raised);
-  padding: var(--space-4);
-  /* The card's own fill. --color-surface is re-based one step up inside it. */
-  background: inherit;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  padding-block: var(--space-3);
+  background: var(--color-background);
 }
-
-/* --- Results -------------------------------------------------------------- */
-.generator-results:focus { outline: none; }
-.generator-results-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-/* The summary line wraps before the button does. */
-.generator-results-header > .button { flex: none; white-space: nowrap; }
 .generator-gallery { --min: 320px; }
 .generator-gallery > .gallery-item { aspect-ratio: 1216 / 832; }
 
-/* --- Wide: two panes that scroll on their own ------------------------------ */
+/* --- Wide: one screen, two panes that scroll on their own ------------------ */
 @media (min-width: 1025px) {
-  .generator {
-    grid-template-columns: 400px minmax(0, 1fr);
-    height: calc(100dvh - var(--size-topbar));
+  body.page { height: 100dvh; min-height: 0; }
+
+  .app-bar { flex-wrap: nowrap; flex: none; align-items: flex-end; }
+  .app-bar > .topbar-title { line-height: var(--field-height); }
+  .app-bar > .topbar-actions { height: var(--field-height); }
+  .app-models { order: 0; flex: 1 1 auto; flex-wrap: nowrap; }
+  .app-checkpoint { flex: 0 1 300px; }
+  .app-modules { flex: 0 1 220px; }
+  .app-chips { flex: 1 1 0; min-height: var(--field-height); align-items: center; }
+
+  .app { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .app-tabs { flex: none; }
+  .workspace {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / 420px minmax(0, 1fr);
+    gap: var(--space-5);
   }
-  .generator-settings { min-height: 0; }
-  .generator-fields,
-  .generator-results {
+  .workspace-output { display: flex; flex-direction: column; min-height: 0; }
+  .workspace-fields,
+  .generator-gallery {
     position: relative;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   /* The kit widens a scroller's end padding inline to make room for its
-     scrollbar. This padding already has the room, and keeping it fixed keeps
-     the fields lined up with the Generate button. */
-  .generator-fields { flex: 1 1 auto; padding-inline-end: var(--space-4) !important; }
-  .generator-submit { position: static; }
+     scrollbar. This padding already has the room. */
+  .workspace-fields { flex: 1 1 auto; padding-inline-end: var(--space-4) !important; }
+  .generator-submit { position: static; flex: none; padding-block: 0 var(--space-4); }
+  .generator-gallery { align-content: start; }
+
+  .workspace-text { flex: 1 1 auto; }
+  .workspace-text > .textarea { flex: 1 1 auto; resize: none; }
 }

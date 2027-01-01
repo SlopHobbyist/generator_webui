@@ -11,21 +11,59 @@
 <link rel="stylesheet" href="../vendored/web-design-wavefront/design_language.min.css">
 <link rel="stylesheet" href="style.css">
 <script src="../vendored/web-design-wavefront/design_language.min.js" defer></script>
+<script src="script.js" defer></script>
 </head>
 <!--
-  MOCKUP. Nothing here talks to a backend. The fields, theme button and image
-  viewer respond because the Wavefront kit wires them up; Generate, Swap,
-  Reuse seed, Download and Delete do nothing yet. Values are sample data.
+  MOCKUP. Nothing here talks to a backend, and the values are sample data.
+  The Wavefront kit runs the fields, tabs, theme button and image viewer.
+  script.js runs what stays in the page: slider and box pairs, size presets,
+  aspect ratio, seed buttons and image inputs. Generate, Interrogate, Unload
+  and the refresh buttons do nothing yet.
 
   Icons need the page to be served over http (see the kit's USAGE.md):
   run "python -m http.server" in the repository root, then open /website/.
 -->
 <body class="page">
 
-<a class="skip-link" href="#results">Skip to results</a>
+<a class="skip-link" href="#main">Skip to content</a>
 
-<header class="topbar">
+<!-- The kit's sprite has no dice. -->
+<svg width="0" height="0" class="visually-hidden" aria-hidden="true">
+  <symbol id="dice" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM8 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM16 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM8 14.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM16 14.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z"/></symbol>
+</svg>
+
+<header class="topbar app-bar">
   <h1 class="topbar-title">Generator WebUI</h1>
+
+  <div class="app-models">
+    <div class="field app-checkpoint">
+      <label class="field-label" for="checkpoint">Checkpoint</label>
+      <select class="select" id="checkpoint">
+        <option>sd_xl_base_1.0</option>
+        <option>sd_xl_turbo_1.0</option>
+        <option>v1-5-pruned-emaonly</option>
+      </select>
+    </div>
+    <!-- Takes several: some models need a VAE and one or more text encoders. -->
+    <div class="field app-modules">
+      <label class="field-label" for="modules-input">VAE / Text encoder</label>
+      <div class="combobox" id="modules" data-combobox data-multiple data-combobox-tags="modules-chips">
+        <input class="input" id="modules-input" type="text" placeholder="Add a file">
+        <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all files"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+        <div class="combobox-popup">
+          <ul class="listbox">
+          <li class="listbox-option" data-value="sdxl_vae" aria-selected="true"><span class="listbox-option-title">sdxl_vae</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+          <li class="listbox-option" data-value="ae"><span class="listbox-option-title">ae</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+          <li class="listbox-option" data-value="clip_l"><span class="listbox-option-title">clip_l</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+          <li class="listbox-option" data-value="t5xxl_fp16"><span class="listbox-option-title">t5xxl_fp16</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <button class="button button-icon" type="button" aria-label="Refresh model lists" title="Refresh model lists"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
+    <div class="chip-set app-chips" id="modules-chips"></div>
+  </div>
+
   <div class="topbar-actions">
     <button class="button button-icon" type="button" data-theme-toggle data-theme-label aria-pressed="false">
       <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#dark_mode"/></svg>
@@ -33,59 +71,34 @@
   </div>
 </header>
 
-<main class="generator">
+<main class="app" id="main" tabindex="-1" data-tabs>
 
-  <!-- ============================================================ Settings -->
-  <section class="card generator-settings" aria-labelledby="settings-title">
-    <h2 class="visually-hidden" id="settings-title">Settings</h2>
+  <div class="tabs app-tabs" role="tablist" aria-label="Tools">
+    <button class="tab" type="button" role="tab" id="tab-txt" aria-controls="panel-txt" aria-selected="true">txt2img</button>
+    <button class="tab" type="button" role="tab" id="tab-img" aria-controls="panel-img" aria-selected="false">img2img</button>
+    <button class="tab" type="button" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false">PNG Info</button>
+    <button class="tab" type="button" role="tab" id="tab-tagger" aria-controls="panel-tagger" aria-selected="false">Tagger</button>
+  </div>
 
-    <div class="generator-fields">
+  <!-- ============================================================= txt2img -->
+  <div class="tab-panel workspace" id="panel-txt" role="tabpanel" aria-labelledby="tab-txt">
+    <section class="card workspace-controls" aria-label="txt2img settings">
+      <div class="workspace-fields">
 
       <div class="field">
-        <label class="field-label" for="checkpoint">Checkpoint</label>
-        <select class="select" id="checkpoint">
-          <option>sd_xl_base_1.0</option>
-          <option>sd_xl_turbo_1.0</option>
-          <option>v1-5-pruned-emaonly</option>
-        </select>
+        <label class="field-label" for="txt-prompt">Positive prompt</label>
+        <textarea class="textarea" id="txt-prompt" rows="4" placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
       </div>
 
       <div class="field">
-        <label class="field-label" for="prompt">Prompt</label>
-        <textarea class="textarea" id="prompt" rows="4" placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
-      </div>
-
-      <div class="field">
-        <label class="field-label" for="negative">Negative prompt</label>
-        <textarea class="textarea generator-negative" id="negative" rows="2" placeholder="What to leave out">text, watermark, people, blurry</textarea>
-      </div>
-
-      <div class="generator-size">
-        <div class="field">
-          <label class="field-label" for="width">Width</label>
-          <div class="number-input number-input-block" data-number>
-            <button class="number-step number-step-down" type="button" aria-label="Decrease width"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
-            <input class="number-input-field" id="width" type="number" value="1216" min="64" max="2048" step="64">
-            <button class="number-step number-step-up" type="button" aria-label="Increase width"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_up"/></svg></button>
-          </div>
-        </div>
-        <button class="button button-icon" type="button" aria-label="Swap width and height" title="Swap width and height">
-          <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#swap_horiz"/></svg>
-        </button>
-        <div class="field">
-          <label class="field-label" for="height">Height</label>
-          <div class="number-input number-input-block" data-number>
-            <button class="number-step number-step-down" type="button" aria-label="Decrease height"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
-            <input class="number-input-field" id="height" type="number" value="832" min="64" max="2048" step="64">
-            <button class="number-step number-step-up" type="button" aria-label="Increase height"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_up"/></svg></button>
-          </div>
-        </div>
+        <label class="field-label" for="txt-negative">Negative prompt</label>
+        <textarea class="textarea generator-negative" id="txt-negative" rows="2" placeholder="What to leave out">text, watermark, people, blurry</textarea>
       </div>
 
       <div class="generator-pair">
         <div class="field">
-          <label class="field-label" for="sampler">Sampler</label>
-          <select class="select" id="sampler">
+          <label class="field-label" for="txt-sampler">Sampling method</label>
+          <select class="select" id="txt-sampler">
             <option>DPM++ 2M</option>
             <option>DPM++ SDE</option>
             <option>Euler</option>
@@ -94,8 +107,8 @@
           </select>
         </div>
         <div class="field">
-          <label class="field-label" for="scheduler">Scheduler</label>
-          <select class="select" id="scheduler">
+          <label class="field-label" for="txt-scheduler">Schedule type</label>
+          <select class="select" id="txt-scheduler">
             <option>Karras</option>
             <option>Exponential</option>
             <option>Simple</option>
@@ -104,80 +117,321 @@
         </div>
       </div>
 
+      <div class="field">
+        <label class="field-label" for="txt-steps">Sampling steps</label>
+        <div class="slider-row" data-slider-box>
+          <input class="slider" type="range" aria-label="Sampling steps slider" min="1" max="150" step="1" value="28">
+          <input class="input" id="txt-steps" type="number" data-picker min="1" max="150" step="1" value="28">
+        </div>
+      </div>
+
+      <div class="generator-size" data-size>
+        <div class="generator-dimensions">
+          <div class="field">
+            <label class="field-label" for="txt-width">Width</label>
+            <input class="input" id="txt-width" type="number" data-picker data-size-width min="64" max="2048" step="8" value="1216">
+          </div>
+          <div class="field">
+            <label class="field-label" for="txt-height">Height</label>
+            <input class="input" id="txt-height" type="number" data-picker data-size-height min="64" max="2048" step="8" value="832">
+          </div>
+        </div>
+        <div class="generator-preset">
+          <div class="field">
+            <label class="field-label" for="txt-preset">Size preset</label>
+            <select class="select" id="txt-preset" data-size-preset>
+              <option value="" hidden>Custom</option>
+              <option value="1024x1024">1024 × 1024</option>
+              <option value="640x1536">640 × 1536</option>
+              <option value="768x1344">768 × 1344</option>
+              <option value="832x1216">832 × 1216</option>
+              <option value="896x1152">896 × 1152</option>
+              <option value="1536x640">1536 × 640</option>
+              <option value="1344x768">1344 × 768</option>
+              <option value="1216x832" selected>1216 × 832</option>
+              <option value="1152x896">1152 × 896</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div class="generator-pair">
         <div class="field">
-          <label class="field-label" for="steps">Steps</label>
-          <div class="slider-row">
-            <input class="slider" id="steps" type="range" min="1" max="60" value="28">
-            <span class="slider-value" data-slider-output="steps">28</span>
-          </div>
+          <label class="field-label" for="txt-batch-count">Batch count</label>
+          <input class="input" id="txt-batch-count" type="number" data-picker min="1" max="128" value="4">
         </div>
         <div class="field">
-          <label class="field-label" for="cfg">CFG scale</label>
-          <div class="slider-row">
-            <input class="slider" id="cfg" type="range" min="1" max="15" step="0.5" value="6">
-            <span class="slider-value" data-slider-output="cfg">6</span>
-          </div>
+          <label class="field-label" for="txt-batch-size">Batch size</label>
+          <input class="input" id="txt-batch-size" type="number" data-picker min="1" max="8" value="1">
         </div>
       </div>
 
-      <div class="generator-seed">
+      <div class="field">
+        <label class="field-label" for="txt-cfg">CFG scale</label>
+        <div class="slider-row" data-slider-box>
+          <input class="slider" type="range" aria-label="CFG scale slider" min="1.0" max="24.0" step="0.1" value="6.0">
+          <input class="input" id="txt-cfg" type="number" data-picker min="1.0" max="24.0" step="0.1" value="6.0">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="txt-seed">Seed</label>
+        <div class="input-group" data-seed data-last-seed="2871940369">
+          <input class="input input-numeric" id="txt-seed" type="text" inputmode="numeric" value="-1" autocomplete="off" aria-describedby="txt-seed-hint">
+          <button class="button button-icon" type="button" aria-label="Set seed to -1 (random)" title="Set seed to -1 (random)" data-seed-random><svg class="icon" aria-hidden="true"><use href="#dice"/></svg></button>
+          <button class="button button-icon" type="button" aria-label="Reuse previous seed" title="Reuse previous seed" data-seed-reuse><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#history"/></svg></button>
+        </div>
+        <p class="field-hint" id="txt-seed-hint">-1 picks a random seed</p>
+      </div>
+
+      </div>
+    </section>
+
+    <section class="workspace-output" aria-label="txt2img results">
+      <div class="generator-submit">
+        <button class="button button-filled button-lg button-block" type="button">Generate</button>
+      </div>
+      <div class="gallery generator-gallery" data-lightbox>
+        <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940366">
+          <img src="assets/samples/sample-1.svg" width="1216" height="832" alt="Result 1, seed 2871940366">
+        </div>
+        <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940367">
+          <img src="assets/samples/sample-2.svg" width="1216" height="832" alt="Result 2, seed 2871940367">
+        </div>
+        <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940368">
+          <img src="assets/samples/sample-3.svg" width="1216" height="832" alt="Result 3, seed 2871940368">
+        </div>
+        <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940369">
+          <img src="assets/samples/sample-4.svg" width="1216" height="832" alt="Result 4, seed 2871940369">
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================= img2img -->
+  <div class="tab-panel workspace" id="panel-img" role="tabpanel" aria-labelledby="tab-img" hidden>
+    <section class="card workspace-controls" aria-label="img2img settings">
+      <div class="workspace-fields">
+
+      <div class="field">
+        <label class="field-label" for="img-prompt">Positive prompt</label>
+        <textarea class="textarea" id="img-prompt" rows="4" placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="img-negative">Negative prompt</label>
+        <textarea class="textarea generator-negative" id="img-negative" rows="2" placeholder="What to leave out">text, watermark, people, blurry</textarea>
+      </div>
+
+      <div class="image-input" data-image-input data-sample-src="assets/samples/sample-1.svg" data-sample-name="lighthouse-dusk.png">
+        <span class="field-label">Input image</span>
+        <div class="file-drop" tabindex="0" role="button" aria-label="Choose an image">
+          <img class="image-input-preview" alt="" hidden>
+          <span class="image-input-prompt">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#cloud_upload"/></svg>
+            <span class="text-subtitle" data-image-prompt>Drop an image here, or click to browse</span>
+          </span>
+          <input class="visually-hidden" id="img-image" type="file" accept="image/*" tabindex="-1" aria-label="Input image">
+        </div>
+        <div class="file-list" aria-live="polite"></div>
+      </div>
+
+      <div class="generator-pair">
         <div class="field">
-          <label class="field-label" for="seed">Seed</label>
-          <div class="input-group">
-            <input class="input input-numeric" id="seed" type="text" inputmode="numeric" placeholder="Random" autocomplete="off">
-            <button class="button button-icon button-icon-sm" type="button" aria-label="Reuse last seed" title="Reuse last seed">
-              <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#history"/></svg>
-            </button>
-          </div>
+          <label class="field-label" for="img-sampler">Sampling method</label>
+          <select class="select" id="img-sampler">
+            <option>DPM++ 2M</option>
+            <option>DPM++ SDE</option>
+            <option>Euler</option>
+            <option>Euler a</option>
+            <option>UniPC</option>
+          </select>
         </div>
         <div class="field">
-          <label class="field-label" for="count">Images</label>
-          <div class="number-input number-input-block" data-number>
-            <button class="number-step number-step-down" type="button" aria-label="Fewer images"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
-            <input class="number-input-field" id="count" type="number" value="4" min="1" max="8">
-            <button class="number-step number-step-up" type="button" aria-label="More images"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_up"/></svg></button>
-          </div>
+          <label class="field-label" for="img-scheduler">Schedule type</label>
+          <select class="select" id="img-scheduler">
+            <option>Karras</option>
+            <option>Exponential</option>
+            <option>Simple</option>
+            <option>SGM Uniform</option>
+          </select>
         </div>
       </div>
 
-    </div>
+      <div class="field">
+        <label class="field-label" for="img-steps">Sampling steps</label>
+        <div class="slider-row" data-slider-box>
+          <input class="slider" type="range" aria-label="Sampling steps slider" min="1" max="150" step="1" value="28">
+          <input class="input" id="img-steps" type="number" data-picker min="1" max="150" step="1" value="28">
+        </div>
+      </div>
 
-    <div class="generator-submit">
-      <button class="button button-filled button-lg button-block" type="button">Generate</button>
-    </div>
-  </section>
+      <div class="generator-size" data-size>
+        <div class="generator-dimensions has-lock">
+          <div class="field">
+            <label class="field-label" for="img-width">Width</label>
+            <input class="input" id="img-width" type="number" data-picker data-size-width min="64" max="2048" step="8" value="1216">
+          </div>
+          <button class="button button-icon" type="button" aria-label="Keep aspect ratio" title="Keep aspect ratio" data-size-lock data-toggle-pressed data-icon-toggle="link_off|link" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#link_off"/></svg></button>
+          <div class="field">
+            <label class="field-label" for="img-height">Height</label>
+            <input class="input" id="img-height" type="number" data-picker data-size-height min="64" max="2048" step="8" value="832">
+          </div>
+        </div>
+        <div class="generator-preset">
+          <div class="field">
+            <label class="field-label" for="img-preset">Size preset</label>
+            <select class="select" id="img-preset" data-size-preset>
+              <option value="" hidden>Custom</option>
+              <option value="1024x1024">1024 × 1024</option>
+              <option value="640x1536">640 × 1536</option>
+              <option value="768x1344">768 × 1344</option>
+              <option value="832x1216">832 × 1216</option>
+              <option value="896x1152">896 × 1152</option>
+              <option value="1536x640">1536 × 640</option>
+              <option value="1344x768">1344 × 768</option>
+              <option value="1216x832" selected>1216 × 832</option>
+              <option value="1152x896">1152 × 896</option>
+            </select>
+          </div>
+          <button class="button button-outlined" type="button" data-size-match="img-image">
+            <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#image"/></svg> Match input
+          </button>
+        </div>
+      </div>
 
-  <!-- ============================================================= Results -->
-  <section class="generator-results" id="results" aria-labelledby="results-title" tabindex="-1">
-    <div class="generator-results-header">
-      <div class="grow">
-        <h2 class="text-heading-3" id="results-title">Results</h2>
-        <p class="text-body-2 text-muted">4 images, 1216 × 832, 28 steps, CFG 6</p>
+      <div class="generator-pair">
+        <div class="field">
+          <label class="field-label" for="img-batch-count">Batch count</label>
+          <input class="input" id="img-batch-count" type="number" data-picker min="1" max="128" value="1">
+        </div>
+        <div class="field">
+          <label class="field-label" for="img-batch-size">Batch size</label>
+          <input class="input" id="img-batch-size" type="number" data-picker min="1" max="8" value="1">
+        </div>
       </div>
-      <button class="button button-outlined" type="button">
-        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#download"/></svg> Download all
-      </button>
-      <button class="button button-icon" type="button" aria-label="Delete results" title="Delete results">
-        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#delete"/></svg>
-      </button>
-    </div>
 
-    <div class="gallery generator-gallery" data-lightbox>
-      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940366">
-        <img src="assets/samples/sample-1.svg" width="1216" height="832" alt="Result 1, seed 2871940366">
+      <div class="field">
+        <label class="field-label" for="img-cfg">CFG scale</label>
+        <div class="slider-row" data-slider-box>
+          <input class="slider" type="range" aria-label="CFG scale slider" min="1.0" max="24.0" step="0.1" value="6.0">
+          <input class="input" id="img-cfg" type="number" data-picker min="1.0" max="24.0" step="0.1" value="6.0">
+        </div>
       </div>
-      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940367">
-        <img src="assets/samples/sample-2.svg" width="1216" height="832" alt="Result 2, seed 2871940367">
+
+      <div class="field">
+        <label class="field-label" for="img-denoise">Denoising strength</label>
+        <div class="slider-row" data-slider-box>
+          <input class="slider" type="range" aria-label="Denoising strength slider" min="0.00" max="1.00" step="0.01" value="0.55">
+          <input class="input" id="img-denoise" type="number" data-picker min="0.00" max="1.00" step="0.01" value="0.55">
+        </div>
       </div>
-      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940368">
-        <img src="assets/samples/sample-3.svg" width="1216" height="832" alt="Result 3, seed 2871940368">
+
+      <div class="field">
+        <label class="field-label" for="img-seed">Seed</label>
+        <div class="input-group" data-seed data-last-seed="2871940370">
+          <input class="input input-numeric" id="img-seed" type="text" inputmode="numeric" value="-1" autocomplete="off" aria-describedby="img-seed-hint">
+          <button class="button button-icon" type="button" aria-label="Set seed to -1 (random)" title="Set seed to -1 (random)" data-seed-random><svg class="icon" aria-hidden="true"><use href="#dice"/></svg></button>
+          <button class="button button-icon" type="button" aria-label="Reuse previous seed" title="Reuse previous seed" data-seed-reuse><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#history"/></svg></button>
+        </div>
+        <p class="field-hint" id="img-seed-hint">-1 picks a random seed</p>
       </div>
-      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940369">
-        <img src="assets/samples/sample-4.svg" width="1216" height="832" alt="Result 4, seed 2871940369">
+
       </div>
-    </div>
-  </section>
+    </section>
+
+    <section class="workspace-output" aria-label="img2img results">
+      <div class="generator-submit">
+        <button class="button button-filled button-lg button-block" type="button">Generate</button>
+      </div>
+      <div class="gallery generator-gallery" data-lightbox>
+        <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940370">
+          <img src="assets/samples/sample-4.svg" width="1216" height="832" alt="Result 1, seed 2871940370">
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================= PNG Info -->
+  <div class="tab-panel workspace" id="panel-info" role="tabpanel" aria-labelledby="tab-info" hidden>
+    <section class="card workspace-controls" aria-label="PNG Info input">
+      <div class="workspace-fields">
+
+      <div class="image-input" data-image-input data-sample-src="assets/samples/sample-2.svg" data-sample-name="00002-2871940367.png" data-clears="info-output">
+        <span class="field-label">Image</span>
+        <div class="file-drop" tabindex="0" role="button" aria-label="Choose an image">
+          <img class="image-input-preview" alt="" hidden>
+          <span class="image-input-prompt">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#cloud_upload"/></svg>
+            <span class="text-subtitle" data-image-prompt>Drop an image here, or click to browse</span>
+          </span>
+          <input class="visually-hidden" id="info-image" type="file" accept="image/*" tabindex="-1" aria-label="Image">
+        </div>
+        <div class="file-list" aria-live="polite"></div>
+      </div>
+
+      </div>
+    </section>
+
+    <section class="workspace-output" aria-label="PNG Info output">
+      <div class="field workspace-text">
+        <label class="field-label" for="info-output">Metadata</label>
+        <textarea class="textarea" id="info-output" rows="14" readonly placeholder="Metadata from the image appears here">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors
+Negative prompt: text, watermark, people, blurry
+Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940367, Size: 1216x832, Model: sd_xl_base_1.0, VAE: sdxl_vae</textarea>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================= Tagger -->
+  <div class="tab-panel workspace" id="panel-tagger" role="tabpanel" aria-labelledby="tab-tagger" hidden>
+    <section class="card workspace-controls" aria-label="Tagger input">
+      <div class="workspace-fields">
+
+      <div class="image-input" data-image-input data-sample-src="assets/samples/sample-3.svg" data-sample-name="00003-2871940368.png" data-clears="tagger-output">
+        <span class="field-label">Images</span>
+        <div class="segmented" role="group" aria-label="Input type" data-image-mode>
+          <button class="button" type="button" value="single" aria-pressed="true">Single image</button>
+          <button class="button" type="button" value="multiple" aria-pressed="false">Multiple</button>
+          <button class="button" type="button" value="folder" aria-pressed="false">Folder</button>
+        </div>
+        <div class="file-drop" tabindex="0" role="button" aria-label="Choose an image">
+          <img class="image-input-preview" alt="" hidden>
+          <span class="image-input-prompt">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#cloud_upload"/></svg>
+            <span class="text-subtitle" data-image-prompt>Drop an image here, or click to browse</span>
+          </span>
+          <input class="visually-hidden" id="tagger-image" type="file" accept="image/*" tabindex="-1" aria-label="Images">
+        </div>
+        <div class="file-list" aria-live="polite"></div>
+      </div>
+
+      <button class="button button-filled button-lg button-block" type="button">Interrogate image</button>
+
+      <div class="field">
+        <label class="field-label" for="tagger-model">Interrogator</label>
+        <div class="field-with-button">
+          <select class="select" id="tagger-model">
+            <option>wd-eva02-large-tagger-v3</option>
+            <option>wd-swinv2-tagger-v3</option>
+            <option>wd-vit-tagger-v3</option>
+          </select>
+          <button class="button button-icon" type="button" aria-label="Refresh interrogator list" title="Refresh interrogator list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
+        </div>
+      </div>
+
+      <button class="button button-outlined button-block" type="button">Unload all interrogate models</button>
+
+      </div>
+    </section>
+
+    <section class="workspace-output" aria-label="Tagger output">
+      <div class="field workspace-text">
+        <label class="field-label" for="tagger-output">Tags</label>
+        <textarea class="textarea" id="tagger-output" rows="14" readonly placeholder="Tags appear here">lighthouse, scenery, no humans, outdoors, ocean, horizon, sky, cloud, sunset, dusk, rock, cliff, water, tower, hill</textarea>
+      </div>
+    </section>
+  </div>
 
 </main>
 
