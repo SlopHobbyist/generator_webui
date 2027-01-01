@@ -198,6 +198,8 @@
   padding-block: var(--space-3);
   background: var(--color-background);
 }
+.generator-actions { display: flex; gap: var(--space-2); }
+.generator-actions > [data-generate] { flex: 1 1 auto; }
 .info-send { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .info-send > .button { flex: 1 1 auto; }
 .generator-gallery { --min: 240px; }

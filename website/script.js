@@ -1243,11 +1243,14 @@
     });
   })();
 
-  /* --- PNG Info: sending the settings to txt2img or img2img ------------------ */
+  /* --- PNG Info: sending to txt2img or img2img -------------------------------- */
   /* This goes before the image inputs, to hear the first "imageschange". */
   (function () {
     var panel = document.getElementById('panel-info');
     var output = document.getElementById('info-output');
+    var latest = null;
+    /* While Forge reads the metadata of the latest image. */
+    var reading = false;
 
     /* Reads the text the backend stores in an image: the prompt, then
        "Negative prompt:", then one line of settings. Either prompt can take
@@ -1268,7 +1271,8 @@
       return { prompt: prompts[0].trim(), negative: prompts.slice(1).join('').trim(), settings: settings };
     }
 
-    function send(tab) {
+    /* Returns the settings that could not be copied. */
+    function sendSettings(tab) {
       var info = parse(output.value);
       var settings = info.settings;
       var skipped = [];
@@ -1339,6 +1343,14 @@
         return true;
       });
       if (field('denoise')) copy('Denoising strength', number('denoise'));
+      return skipped;
+    }
+
+    function send(tab) {
+      /* An image with no metadata leaves the tab's settings alone. */
+      var skipped = output.value.trim() ? sendSettings(tab) : [];
+      var input = document.querySelector('#panel-' + tab + ' [data-image-input]');
+      if (input) input.dispatchEvent(new CustomEvent('imageset', { detail: latest.file }));
 
       /* The button goes out of sight with its tab, so the focus moves on. */
       var button = document.getElementById('tab-' + tab);
@@ -1347,30 +1359,34 @@
       if (skipped.length) UI.toast('Not copied: ' + skipped.join(', '));
     }
 
+    /* img2img can use an image that has no metadata. */
     function update() {
-      each('[data-info-send]', function (button) { button.disabled = !output.value.trim(); }, panel);
+      each('[data-info-send]', function (button) {
+        var image = button.getAttribute('data-info-send') === 'img' && latest && !reading;
+        button.disabled = !image && !output.value.trim();
+      }, panel);
     }
 
     each('[data-info-send]', function (button) {
       button.addEventListener('click', function () { send(button.getAttribute('data-info-send')); });
     }, panel);
-    output.addEventListener('input', update);
-
-    var latest = null;
     panel.querySelector('[data-image-input]').addEventListener('imageschange', async function (event) {
       var image = latest = event.detail.images[0];
+      reading = !!image;
       update();
       if (!image) return;
+      var info = '';
       try {
-        var info = await Forge.pngInfo(image.file);
-        /* Another image may have been chosen meanwhile. */
-        if (image !== latest) return;
-        output.value = info;
-        update();
-        if (!info) UI.toast('This image has no metadata');
+        info = await Forge.pngInfo(image.file);
+        if (!info && image === latest) UI.toast('This image has no metadata');
       } catch (error) {
         fail(error);
       }
+      /* Another image may have been chosen meanwhile. */
+      if (image !== latest) return;
+      output.value = info;
+      reading = false;
+      update();
     });
   })();
 
@@ -1378,6 +1394,7 @@
   /* This goes before the image inputs too, for the same reason. */
   each('[data-generate]', function (button) {
     var panel = button.closest('.tab-panel');
+    var stopButton = panel.querySelector('[data-stop]');
     /* "txt" or "img", which starts the id of each field in the tab. */
     var tab = panel.id.replace('panel-', '');
     var gallery = panel.querySelector('.generator-gallery');
@@ -1390,8 +1407,8 @@
     var preview = null;
     var viewer = null;
     var stale = false;
-    var running = false;
-    var stopping = false;
+    /* Ends the run, if there is one. */
+    var stop = null;
     /* The task that is being followed. */
     var watched = null;
 
@@ -1467,7 +1484,6 @@
     /* Follows a task until "watched" says otherwise. */
     async function watch(task, batch, count, begin) {
       var seen = -1;
-      var interrupted = false;
       var label = count > 1 ? 'Batch ' + (batch + 1) + ' of ' + count + ' · ' : '';
       say(batch / count, label + 'starting');
       while (watched === task) {
@@ -1480,11 +1496,6 @@
         if (!now.active) {
           if (now.queued) say(batch / count, label + 'waiting for Forge to finish something else');
           continue;
-        }
-        /* Forge stops whatever it is working on, so this waits for our turn. */
-        if (stopping && !interrupted) {
-          interrupted = true;
-          Forge.interrupt().catch(fail);
         }
         var share = (batch + now.progress) / count;
         say(share, label + (now.progress ? Math.round(share * 100) + '%' : 'loading'));
@@ -1544,8 +1555,21 @@
 
     /* Each batch is a request of its own, so its images show as soon as they
        are done, and no request lasts long enough for a browser to give up on
-       it. The seeds count up from the first, as they do in Forge. */
+       it. The seeds count up from the first, as they do in Forge.
+
+       Stopping does not wait for Forge, which can take a while if it is loading
+       a model. The unfinished image is dropped. */
     async function run() {
+      var job = null;
+      var stopping = false;
+      var stopped = new Promise(function (resolve) {
+        stop = function () {
+          stopping = true;
+          if (job) job.stop();
+          resolve(null);
+        };
+      });
+
       var body = await settings();
       if (!body) return;
       var count = Number(field('batch-count').value);
@@ -1562,10 +1586,11 @@
       }
 
       for (var batch = 0; batch < count && !stopping; batch++) {
-        var task = 'generator-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-        watched = task;
-        watch(task, batch, count, begin);
-        var made = await Forge.generate(tab + '2img', task, body, models);
+        job = Forge.generate(tab + '2img', body, models);
+        watched = job.task;
+        watch(job.task, batch, count, begin);
+        var made = await Promise.race([job.images, stopped]);
+        if (stopping) return;
         watched = null;
         preview = null;
         begin();
@@ -1582,16 +1607,8 @@
     }
 
     button.addEventListener('click', async function () {
-      if (running) {
-        stopping = true;
-        button.disabled = true;
-        button.textContent = 'Stopping…';
-        return;
-      }
-      running = true;
-      stopping = false;
-      button.textContent = 'Stop';
-      button.classList.add('button-danger');
+      button.disabled = true;
+      stopButton.disabled = false;
       say(0, 'Starting');
       progress.hidden = false;
       try {
@@ -1600,16 +1617,16 @@
         fail(error);
       }
       watched = null;
-      running = false;
+      stop = null;
       if (preview) {
         preview = null;
         show();
       }
       progress.hidden = true;
       button.disabled = false;
-      button.textContent = 'Generate';
-      button.classList.remove('button-danger');
+      stopButton.disabled = true;
     });
+    stopButton.addEventListener('click', function () { if (stop) stop(); });
   });
 
   /* --- Tagger ------------------------------------------------------------------ */
@@ -1875,6 +1892,8 @@
       picker.value = '';
     });
     zone.addEventListener('drop', function (event) { add(event.dataTransfer.files); });
+    /* For an image that comes from elsewhere on the page. */
+    root.addEventListener('imageset', function (event) { add([event.detail]); });
     zone.addEventListener('keydown', function (event) {
       if (event.target !== zone || (event.key !== 'Enter' && event.key !== ' ')) return;
       event.preventDefault();

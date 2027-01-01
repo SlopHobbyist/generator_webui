@@ -146,10 +146,36 @@
     return new Blob([bytes], { type: 'image/' + (TYPES[start] || 'png') });
   }
 
-  /* "kind" is txt2img or img2img. The checkpoint and modules go with each
+  /* Settles once every task that was stopped has ended. */
+  var stopped = Promise.resolve();
+
+  /* Starts a task, and returns its id, a promise of its images and a function
+     that stops it. "kind" is txt2img or img2img. The checkpoint and modules go with each
      request and are not set as Forge's own options, since that would rewrite its
      config.json and change what is picked in its page. */
-  async function generate(kind, task, settings, models) {
+  function generate(kind, settings, models) {
+    var task = 'generator-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    var before = stopped;
+    var canceled = false;
+
+    async function run() {
+      /* An interrupt meant for the last task must not hit this one. */
+      await before;
+      return canceled ? [] : makeImages(kind, task, settings, models);
+    }
+
+    var images = run();
+    return {
+      task: task,
+      images: images,
+      stop: function () {
+        canceled = true;
+        stopped = Promise.all([stopped, interrupt(task, images)]);
+      }
+    };
+  }
+
+  async function makeImages(kind, task, settings, models) {
     var override = { forge_additional_modules: models.modules };
     if (models.checkpoint) override.sd_model_checkpoint = models.checkpoint;
     var result = await post('/sdapi/v1/' + kind, Object.assign({
@@ -173,8 +199,24 @@
     return post('/internal/progress', { id_task: task, id_live_preview: seen, live_preview: true });
   }
 
-  /* Stops whatever Forge is working on, which may be someone else's task. */
-  function interrupt() { return post('/sdapi/v1/interrupt'); }
+  /* Has Forge drop a task, and settles once it has ended. Forge stops whatever
+     it is working on, which may be someone else's task, so for one that is still
+     in the queue this waits for its turn. */
+  async function interrupt(task, images) {
+    var ended = false;
+    var end = images.catch(function () {}).then(function () { ended = true; });
+    while (!ended) {
+      try {
+        var now = await post('/internal/progress', { id_task: task, live_preview: false });
+        if (now.active && !ended) {
+          await post('/sdapi/v1/interrupt');
+          break;
+        }
+      } catch (error) { /* Tried again, for as long as the task is there. */ }
+      await new Promise(function (resolve) { setTimeout(resolve, 250); });
+    }
+    await end;
+  }
 
   /* Frees the VRAM that the checkpoint, VAE and text encoders take up. The next
      image loads them again. Forge would do this in the middle of an image too,
@@ -248,7 +290,6 @@
     dataURL: dataURL,
     generate: generate,
     progress: progress,
-    interrupt: interrupt,
     unloadModels: unloadModels,
     pngInfo: pngInfo,
     interrogators: interrogators,

@@ -177,7 +177,10 @@
 
     <section class="workspace-output" aria-label="txt2img results">
       <div class="generator-submit">
-        <button class="button button-filled button-lg button-block" type="button" data-generate>Generate</button>
+        <div class="generator-actions">
+          <button class="button button-filled button-lg" type="button" data-generate>Generate</button>
+          <button class="button button-filled button-danger button-lg" type="button" data-stop disabled>Stop</button>
+        </div>
         <div class="generator-progress" data-progress hidden>
           <div class="progress-linear" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar"></div></div>
           <p class="text-caption text-muted"></p>
@@ -332,7 +335,10 @@
 
     <section class="workspace-output" aria-label="img2img results">
       <div class="generator-submit">
-        <button class="button button-filled button-lg button-block" type="button" data-generate>Generate</button>
+        <div class="generator-actions">
+          <button class="button button-filled button-lg" type="button" data-generate>Generate</button>
+          <button class="button button-filled button-danger button-lg" type="button" data-stop disabled>Stop</button>
+        </div>
         <div class="generator-progress" data-progress hidden>
           <div class="progress-linear" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar"></div></div>
           <p class="text-caption text-muted"></p>
