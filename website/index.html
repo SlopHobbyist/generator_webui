@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generator WebUI</title>
+<meta name="description" content="Image generation panel for a Stable Diffusion backend.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e2021'/%3E%3Cpath d='M6 24l7-10 5 7 3-4 5 7z' fill='%232196f3'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%2393999f'/%3E%3C/svg%3E">
+<!-- Applies a stored theme before first paint. Keep above the stylesheets. -->
+<script>try{const theme=localStorage.getItem('design-language-theme');if(theme)document.documentElement.setAttribute('data-theme',theme)}catch(e){}</script>
+<link rel="stylesheet" href="../vendored/web-design-wavefront/design_language.min.css">
+<link rel="stylesheet" href="style.css">
+<script src="../vendored/web-design-wavefront/design_language.min.js" defer></script>
+</head>
+<!--
+  MOCKUP. Nothing here talks to a backend. The fields, theme button and image
+  viewer respond because the Wavefront kit wires them up; Generate, Swap,
+  Reuse seed, Download and Delete do nothing yet. Values are sample data.
+
+  Icons need the page to be served over http (see the kit's USAGE.md):
+  run "python -m http.server" in the repository root, then open /website/.
+-->
+<body class="page">
+
+<a class="skip-link" href="#results">Skip to results</a>
+
+<header class="topbar">
+  <h1 class="topbar-title">Generator WebUI</h1>
+  <div class="topbar-actions">
+    <button class="button button-icon" type="button" data-theme-toggle data-theme-label aria-pressed="false">
+      <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#dark_mode"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="generator">
+
+  <!-- ============================================================ Settings -->
+  <section class="card generator-settings" aria-labelledby="settings-title">
+    <h2 class="visually-hidden" id="settings-title">Settings</h2>
+
+    <div class="generator-fields">
+
+      <div class="field">
+        <label class="field-label" for="checkpoint">Checkpoint</label>
+        <select class="select" id="checkpoint">
+          <option>sd_xl_base_1.0</option>
+          <option>sd_xl_turbo_1.0</option>
+          <option>v1-5-pruned-emaonly</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="prompt">Prompt</label>
+        <textarea class="textarea" id="prompt" rows="4" placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="negative">Negative prompt</label>
+        <textarea class="textarea generator-negative" id="negative" rows="2" placeholder="What to leave out">text, watermark, people, blurry</textarea>
+      </div>
+
+      <div class="generator-size">
+        <div class="field">
+          <label class="field-label" for="width">Width</label>
+          <div class="number-input number-input-block" data-number>
+            <button class="number-step number-step-down" type="button" aria-label="Decrease width"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <input class="number-input-field" id="width" type="number" value="1216" min="64" max="2048" step="64">
+            <button class="number-step number-step-up" type="button" aria-label="Increase width"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_up"/></svg></button>
+          </div>
+        </div>
+        <button class="button button-icon" type="button" aria-label="Swap width and height" title="Swap width and height">
+          <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#swap_horiz"/></svg>
+        </button>
+        <div class="field">
+          <label class="field-label" for="height">Height</label>
+          <div class="number-input number-input-block" data-number>
+            <button class="number-step number-step-down" type="button" aria-label="Decrease height"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <input class="number-input-field" id="height" type="number" value="832" min="64" max="2048" step="64">
+            <button class="number-step number-step-up" type="button" aria-label="Increase height"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_up"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="generator-pair">
+        <div class="field">
+          <label class="field-label" for="sampler">Sampler</label>
+          <select class="select" id="sampler">
+            <option>DPM++ 2M</option>
+            <option>DPM++ SDE</option>
+            <option>Euler</option>
+            <option>Euler a</option>
+            <option>UniPC</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="scheduler">Scheduler</label>
+          <select class="select" id="scheduler">
+            <option>Karras</option>
+            <option>Exponential</option>
+            <option>Simple</option>
+            <option>SGM Uniform</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="generator-pair">
+        <div class="field">
+          <label class="field-label" for="steps">Steps</label>
+          <div class="slider-row">
+            <input class="slider" id="steps" type="range" min="1" max="60" value="28">
+            <span class="slider-value" data-slider-output="steps">28</span>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="cfg">CFG scale</label>
+          <div class="slider-row">
+            <input class="slider" id="cfg" type="range" min="1" max="15" step="0.5" value="6">
+            <span class="slider-value" data-slider-output="cfg">6</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="generator-seed">
+        <div class="field">
+          <label class="field-label" for="seed">Seed</label>
+          <div class="input-group">
+            <input class="input input-numeric" id="seed" type="text" inputmode="numeric" placeholder="Random" autocomplete="off">
+            <button class="button button-icon button-icon-sm" type="button" aria-label="Reuse last seed" title="Reuse last seed">
+              <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#history"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="count">Images</label>
+          <div class="number-input number-input-block" data-number>
+            <button class="number-step number-step-down" type="button" aria-label="Fewer images"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <input class="number-input-field" id="count" type="number" value="4" min="1" max="8">
+            <button class="number-step number-step-up" type="button" aria-label="More images"><svg class="icon icon-sm" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_up"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="generator-submit">
+      <button class="button button-filled button-lg button-block" type="button">Generate</button>
+    </div>
+  </section>
+
+  <!-- ============================================================= Results -->
+  <section class="generator-results" id="results" aria-labelledby="results-title" tabindex="-1">
+    <div class="generator-results-header">
+      <div class="grow">
+        <h2 class="text-heading-3" id="results-title">Results</h2>
+        <p class="text-body-2 text-muted">4 images, 1216 × 832, 28 steps, CFG 6</p>
+      </div>
+      <button class="button button-outlined" type="button">
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#download"/></svg> Download all
+      </button>
+      <button class="button button-icon" type="button" aria-label="Delete results" title="Delete results">
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#delete"/></svg>
+      </button>
+    </div>
+
+    <div class="gallery generator-gallery" data-lightbox>
+      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940366">
+        <img src="assets/samples/sample-1.svg" width="1216" height="832" alt="Result 1, seed 2871940366">
+      </div>
+      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940367">
+        <img src="assets/samples/sample-2.svg" width="1216" height="832" alt="Result 2, seed 2871940367">
+      </div>
+      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940368">
+        <img src="assets/samples/sample-3.svg" width="1216" height="832" alt="Result 3, seed 2871940368">
+      </div>
+      <div class="gallery-item" data-lightbox-item data-caption="Seed 2871940369">
+        <img src="assets/samples/sample-4.svg" width="1216" height="832" alt="Result 4, seed 2871940369">
+      </div>
+    </div>
+  </section>
+
+</main>
+
+</body>
+</html>
