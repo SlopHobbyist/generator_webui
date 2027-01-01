@@ -14,7 +14,7 @@ Simple webui for "automatic1111 sd-webui-forge-neo". For local use over LAN.
 1. Clone this repository beside your `sd-webui-forge-neo` folder, together with its submodule:
 
    ```
-   git clone --recurse-submodules <address of this repository>
+   git clone --recurse-submodules https://github.com/SlopHobbyist/generator_webui
    ```
 
    If you already cloned it without the submodule, run `git submodule update --init` in it.
