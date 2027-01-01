@@ -59,6 +59,8 @@
 /* Keeps the refresh button beside the Folders switch when the bar wraps. */
 .library-bar-end { display: flex; align-items: center; gap: var(--space-2); }
 .library-works { min-width: 0; }
+.library-works[hidden],
+.banner[hidden] { display: none; }
 .library-body { display: flex; flex-direction: column; gap: var(--space-4); }
 .library-body > [hidden],
 .library-card[hidden] { display: none; }
@@ -205,14 +207,21 @@
 .viewer-seed { color: inherit; font-variant-numeric: tabular-nums; }
 /* Only the wide layout has two panes to divide. */
 .workspace-divider { display: none; }
-.generator-gallery > .gallery-item { aspect-ratio: 1216 / 832; }
+/* script.js sets the ratio to that of the images. */
+.generator-gallery > .gallery-item { aspect-ratio: var(--ratio, 1); }
+.generator-gallery > .generator-preview { cursor: default; }
+.generator-gallery[hidden],
+.generator-empty[hidden] { display: none; }
+.generator-progress { margin-top: var(--space-3); }
+.generator-progress > p { margin-top: var(--space-1); }
 
 /* --- Wide: one screen, two panes that scroll on their own ------------------ */
 @media (min-width: 1025px) {
   body.page { height: 100dvh; min-height: 0; }
 
   .app { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-  .app-tabs { flex: none; }
+  .app-tabs,
+  .app > .banner { flex: none; }
   .workspace {
     display: grid;
     flex: 1 1 auto;

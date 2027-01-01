@@ -1,5 +1,6 @@
-/* Page behavior for the mockup. It loads after the Wavefront script, which
-   has already turned each number input into a stepper by the time this runs. */
+/* Page behavior. It loads after the Wavefront script, which has already turned
+   each number input into a stepper by the time this runs, and after forge.js,
+   which talks to the backend. */
 (function () {
   'use strict';
 
@@ -20,6 +21,21 @@
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  function fail(error) { UI.toast(error.message, { variant: 'danger', duration: 8000 }); }
+
+  /* Runs something that takes a while, with its button showing that. */
+  async function busy(button, work) {
+    button.disabled = true;
+    button.classList.add('is-loading');
+    try {
+      await work();
+    } catch (error) {
+      fail(error);
+    }
+    button.disabled = false;
+    button.classList.remove('is-loading');
+  }
+
   /* --- Tabs ----------------------------------------------------------------- */
   /* A tab at the edge of a narrow screen scrolls fully into view when picked. */
   each('.app-tabs > .tab', function (tab) {
@@ -27,14 +43,23 @@
   });
 
   /* --- Dropdowns ------------------------------------------------------------ */
-  /* The kit's combobox opens from its arrow. These also open from anywhere on
-     the field, as a select does. */
-  each('[data-combobox]:not([data-multiple])', function (box) {
+  function wireDropdown(box) {
     var input = box.querySelector('.input');
     var toggle = box.querySelector('.combobox-toggle');
 
     function isOpen() { return box.dataset.open === 'true'; }
 
+    /* A list that opens past the end of its pane is scrolled into view. */
+    var wasOpen = false;
+    new MutationObserver(function () {
+      if (isOpen() && !wasOpen) box.querySelector('.combobox-popup').scrollIntoView({ block: 'nearest' });
+      wasOpen = isOpen();
+    }).observe(box, { attributes: true, attributeFilter: ['data-open'] });
+
+    if (box.hasAttribute('data-multiple')) return;
+
+    /* The kit's combobox opens from its arrow. These also open from anywhere on
+       the field, as a select does. */
     input.addEventListener('click', function () {
       if (isOpen() && !input.readOnly) return;
       toggle.click();
@@ -58,17 +83,44 @@
         event.stopPropagation();
       }
     }, true);
-  });
+  }
+  each('[data-combobox]', wireDropdown);
 
-  /* A list that opens past the end of its pane is scrolled into view. */
-  each('[data-combobox]', function (box) {
-    var wasOpen = false;
-    new MutationObserver(function () {
-      var open = box.dataset.open === 'true';
-      if (open && !wasOpen) box.querySelector('.combobox-popup').scrollIntoView({ block: 'nearest' });
-      wasOpen = open;
-    }).observe(box, { attributes: true, attributeFilter: ['data-open'] });
-  });
+  /* The values picked in a dropdown. */
+  function chosen(id) {
+    return Array.prototype.map.call(
+      document.getElementById(id).querySelectorAll('.listbox-option[aria-selected="true"]'),
+      function (option) { return option.dataset.value; }
+    );
+  }
+
+  /* Gives a dropdown a new list, with "picked" selected in it. The kit reads
+     the options once, when it sets a dropdown up, so this puts a copy in its
+     place that the kit has not seen. Look a dropdown up by its id each time. */
+  function fillDropdown(id, options, picked) {
+    var old = document.getElementById(id);
+    var box = old.cloneNode(true);
+    var list = box.querySelector('.listbox');
+    Object.keys(box.dataset).forEach(function (key) {
+      if (key.indexOf('bound') === 0) delete box.dataset[key];
+    });
+    list.textContent = '';
+    options.forEach(function (entry) {
+      var option = document.createElement('li');
+      option.className = 'listbox-option';
+      option.dataset.value = entry.value;
+      option.setAttribute('aria-selected', String(picked.indexOf(entry.value) > -1));
+      var title = document.createElement('span');
+      title.className = 'listbox-option-title';
+      title.textContent = entry.label;
+      option.append(title, UI.icon('check', 'icon-sm listbox-option-check'));
+      list.appendChild(option);
+    });
+    box.querySelector('.input').value = '';
+    old.replaceWith(box);
+    UI.init(box.parentNode);
+    wireDropdown(box);
+  }
 
   /* --- A slider and a box that share one value ----------------------------- */
   each('[data-slider-box]', function (row) {
@@ -275,8 +327,9 @@
   });
 
   /* --- Image viewer --------------------------------------------------------- */
-  (function () {
-    var viewer = document.querySelector('.lightbox');
+  /* "files" has the file name for each image address. */
+  function makeViewer(files) {
+    var viewer = document.getElementById('viewer').content.firstElementChild.cloneNode(true);
     var image = viewer.querySelector('[data-lightbox-image]');
     var seed = viewer.querySelector('[data-lightbox-caption]');
     var download = viewer.querySelector('[data-viewer-download]');
@@ -290,19 +343,23 @@
 
     /* Links to the image file itself, since the metadata is stored inside it.
        Redrawing the image to save it would lose that. */
-    new MutationObserver(function () { download.href = image.src; })
-      .observe(image, { attributes: true, attributeFilter: ['src'] });
+    new MutationObserver(function () {
+      download.href = image.src;
+      download.download = files[image.src] || '';
+    }).observe(image, { attributes: true, attributeFilter: ['src'] });
 
     /* A click on the blank space around the image closes the viewer. */
     viewer.addEventListener('click', function (event) {
       if (event.target.closest('img, button, a')) return;
       viewer.querySelector('[data-lightbox-close]').click();
     });
-  })();
+    return viewer;
+  }
 
   /* --- LoRA and checkpoint grids, and wildcards ------------------------------- */
+  /* Each grid's function for putting a new list in it. */
+  var fillLibrary = {};
   (function () {
-    var checkpointBox = document.getElementById('checkpoint');
     var refreshers = [];
 
     function refresh() { refreshers.forEach(function (run) { run(); }); }
@@ -312,17 +369,13 @@
     /* --- What is selected --- */
     /* The dropdown in the Models tab holds the checkpoint, so the two always
        agree. */
-    function currentCheckpoint() {
-      return checkpointBox.querySelector('.listbox-option[aria-selected="true"]').dataset.value;
-    }
+    function currentCheckpoint() { return chosen('checkpoint')[0] || ''; }
 
-    function currentBase() {
+    function checkpointCard() {
       var name = currentCheckpoint();
-      var base = '';
-      each('#panel-checkpoints .library-card', function (card) {
-        if (titleOf(card) === name) base = card.dataset.base;
-      });
-      return base;
+      return Array.prototype.filter.call(document.querySelectorAll('#panel-checkpoints .library-card'), function (card) {
+        return card.dataset.name === name;
+      })[0];
     }
 
     /* A LoRA or a wildcard is selected by its tag in the positive prompt, which
@@ -365,7 +418,7 @@
         toggle: function (name) {
           each('.listbox-option', function (option) {
             if (option.dataset.value === name) option.click();
-          }, checkpointBox);
+          }, document.getElementById('checkpoint'));
         },
         note: function () { return ''; }
       },
@@ -389,7 +442,8 @@
         refresh();
       }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
     });
-    checkpointBox.querySelector('[data-combobox-value]').addEventListener('change', refresh);
+    /* Heard from the panel, since the dropdown is replaced when it is filled. */
+    document.getElementById('panel-models').addEventListener('change', refresh);
 
     /* --- A switch that is remembered --- */
     function remember(input, key) {
@@ -410,7 +464,7 @@
       var nav = root.querySelector('.library-folders');
       var grid = root.querySelector('.library-grid');
       var empty = root.querySelector('.library-empty');
-      var cards = Array.prototype.slice.call(root.querySelectorAll('.library-card'));
+      var cards = [];
       var folders = [];
       var folder = '';
 
@@ -465,8 +519,10 @@
         item.firstChild.insertBefore(fold, item.firstChild.firstChild);
       }
 
-      (function buildFolders() {
+      function buildFolders() {
         var tree = {};
+        folders = [];
+        nav.textContent = '';
         cards.forEach(function (card) {
           card.dataset.folder.split('/').filter(Boolean).reduce(function (level, name) {
             return level[name] || (level[name] = {});
@@ -492,11 +548,64 @@
         list.className = 'tree';
         list.insertBefore(folderRow('', 'All folders', 'grid_view'), list.firstChild);
         nav.appendChild(list);
-      })();
+        if (!folders.some(function (entry) { return entry.path === folder; })) folder = '';
+      }
+
+      /* --- The cards --- */
+      /* Asked for once the card is on screen. */
+      var previews = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          previews.unobserve(entry.target);
+          addPreview(entry.target);
+        });
+      });
+
+      async function addPreview(card) {
+        var url = await Forge.preview(root.getAttribute('data-page'), card.dataset.name).catch(function () {});
+        if (!url) return;
+        var image = document.createElement('img');
+        image.alt = '';
+        image.addEventListener('load', function () {
+          card.querySelector('.library-preview > .icon-lg').replaceWith(image);
+        });
+        image.src = url;
+      }
+
+      function makeCard(item) {
+        var card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'card card-interactive library-card';
+        card.dataset.name = item.name;
+        card.dataset.folder = item.folder;
+        card.dataset.base = item.base;
+        card.title = (item.folder ? item.folder + '/' : '') + item.title;
+
+        var frame = document.createElement('span');
+        frame.className = 'library-preview';
+        frame.append(UI.icon('image', 'icon-lg'), UI.icon('check', 'icon-sm library-check'));
+        var title = document.createElement('span');
+        title.className = 'library-title';
+        title.textContent = item.title;
+        card.append(frame, title);
+
+        card.addEventListener('click', function () { kind.toggle(item.name); });
+        previews.observe(card);
+        return card;
+      }
+
+      fillLibrary[key] = function (items) {
+        previews.disconnect();
+        cards = items.map(makeCard);
+        grid.replaceChildren.apply(grid, cards);
+        buildFolders();
+        refresh();
+      };
 
       /* --- What shows --- */
       function show() {
-        var base = currentBase();
+        var checkpoint = checkpointCard();
+        var base = checkpoint ? checkpoint.dataset.base : '';
         var wanted = words(search.value);
         var selected = kind.selected();
         /* Everything but the folder, so the folder counts show where the
@@ -511,7 +620,7 @@
 
         cards.forEach(function (card) {
           card.hidden = shown.indexOf(card) < 0;
-          card.setAttribute('aria-pressed', String(selected.indexOf(titleOf(card)) > -1));
+          card.setAttribute('aria-pressed', String(selected.indexOf(card.dataset.name) > -1));
         });
         folders.forEach(function (entry) {
           var count = matches.filter(function (card) { return inside(card.dataset.folder, entry.path); }).length;
@@ -520,7 +629,11 @@
           entry.button.setAttribute('aria-pressed', String(entry.path === folder));
         });
 
-        each('[data-checkpoint-name]', function (label) { label.textContent = currentCheckpoint(); }, root);
+        /* With no known base model there is nothing to compare. */
+        works.closest('.switch').hidden = !base;
+        each('[data-checkpoint-name]', function (label) {
+          label.textContent = checkpoint ? titleOf(checkpoint) : '';
+        }, root);
         nav.hidden = !showFolders.checked;
         grid.hidden = !shown.length;
         empty.hidden = shown.length > 0;
@@ -529,11 +642,6 @@
         if (status.textContent !== text) status.textContent = text;
       }
 
-      cards.forEach(function (card) {
-        var title = titleOf(card);
-        card.title = (card.dataset.folder ? card.dataset.folder + '/' : '') + title;
-        card.addEventListener('click', function () { kind.toggle(title); });
-      });
       remember(works, 'generator-' + key + '-works');
       remember(showFolders, 'generator-' + key + '-folders');
       search.addEventListener('input', show);
@@ -1131,7 +1239,393 @@
       button.addEventListener('click', function () { send(button.getAttribute('data-info-send')); });
     }, panel);
     output.addEventListener('input', update);
-    panel.querySelector('[data-image-input]').addEventListener('imageschange', update);
+
+    var latest = null;
+    panel.querySelector('[data-image-input]').addEventListener('imageschange', async function (event) {
+      var image = latest = event.detail.images[0];
+      update();
+      if (!image) return;
+      try {
+        var info = await Forge.pngInfo(image.file);
+        /* Another image may have been chosen meanwhile. */
+        if (image !== latest) return;
+        output.value = info;
+        update();
+        if (!info) UI.toast('This image has no metadata');
+      } catch (error) {
+        fail(error);
+      }
+    });
+  })();
+
+  /* --- Generating ------------------------------------------------------------ */
+  /* This goes before the image inputs too, for the same reason. */
+  each('[data-generate]', function (button) {
+    var panel = button.closest('.tab-panel');
+    /* "txt" or "img", which starts the id of each field in the tab. */
+    var tab = panel.id.replace('panel-', '');
+    var gallery = panel.querySelector('.generator-gallery');
+    var blank = panel.querySelector('.generator-empty');
+    var progress = panel.querySelector('[data-progress]');
+    var seedGroup = panel.querySelector('[data-seed]');
+    var input = panel.querySelector('[data-image-input]');
+    var source = null;
+    var images = [];
+    var preview = null;
+    var viewer = null;
+    var stale = false;
+    var running = false;
+    var stopping = false;
+    /* The task that is being followed. */
+    var watched = null;
+
+    if (input) input.addEventListener('imageschange', function (event) { source = event.detail.images[0]; });
+
+    function field(name) { return document.getElementById(tab + '-' + name); }
+
+    /* --- The results --- */
+    function tile(src, alt) {
+      var item = document.createElement('div');
+      item.className = 'gallery-item';
+      var image = document.createElement('img');
+      image.src = src;
+      image.alt = alt;
+      item.appendChild(image);
+      return item;
+    }
+
+    function show() {
+      /* An open viewer stays as it is until it is closed. */
+      stale = !!viewer && viewer.dataset.open === 'true';
+      if (stale) return;
+
+      var focused = Array.prototype.indexOf.call(gallery.children, document.activeElement);
+      var files = {};
+      gallery.textContent = '';
+      if (preview) gallery.appendChild(preview);
+      images.forEach(function (image, index) {
+        var item = tile(image.url, 'Result ' + (index + 1) + ', seed ' + image.seed);
+        item.setAttribute('data-lightbox-item', '');
+        item.setAttribute('data-caption', 'Seed ' + image.seed);
+        gallery.appendChild(item);
+        files[image.url] = image.seed + '.' + image.type;
+      });
+      gallery.hidden = !gallery.children.length;
+      blank.hidden = !gallery.hidden;
+
+      /* The kit takes the images in once, and takes the first viewer on the
+         page for them. So each new set gets a viewer, put before the others. */
+      if (viewer) viewer.remove();
+      viewer = null;
+      if (images.length) {
+        viewer = makeViewer(files);
+        var other = document.querySelector('.lightbox');
+        if (other) other.before(viewer);
+        else document.body.appendChild(viewer);
+        new MutationObserver(function () { if (stale) show(); })
+          .observe(viewer, { attributes: true, attributeFilter: ['data-open'] });
+        delete gallery.dataset.boundLightbox;
+        UI.init(gallery.parentNode);
+      }
+      if (focused > -1 && gallery.children[focused]) gallery.children[focused].focus();
+    }
+
+    function showPreview(src) {
+      if (preview) {
+        preview.firstChild.src = src;
+        return;
+      }
+      preview = tile(src, 'Preview');
+      preview.classList.add('generator-preview');
+      show();
+    }
+
+    /* --- Progress --- */
+    function say(share, text) {
+      var percent = Math.round(share * 100);
+      progress.querySelector('.progress-bar').style.width = percent + '%';
+      progress.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', percent);
+      progress.querySelector('p').textContent = text;
+    }
+
+    /* Follows a task until "watched" says otherwise. */
+    async function watch(task, batch, count, begin) {
+      var seen = -1;
+      var interrupted = false;
+      var label = count > 1 ? 'Batch ' + (batch + 1) + ' of ' + count + ' · ' : '';
+      say(batch / count, label + 'starting');
+      while (watched === task) {
+        await new Promise(function (resolve) { setTimeout(resolve, 500); });
+        if (watched !== task) return;
+        var now;
+        /* The request for the images reports what goes wrong. */
+        try { now = await Forge.progress(task, seen); } catch (error) { continue; }
+        if (watched !== task) return;
+        if (!now.active) {
+          if (now.queued) say(batch / count, label + 'waiting for Forge to finish something else');
+          continue;
+        }
+        /* Forge stops whatever it is working on, so this waits for our turn. */
+        if (stopping && !interrupted) {
+          interrupted = true;
+          Forge.interrupt().catch(fail);
+        }
+        var share = (batch + now.progress) / count;
+        say(share, label + (now.progress ? Math.round(share * 100) + '%' : 'loading'));
+        if (now.live_preview) {
+          seen = now.id_live_preview;
+          begin();
+          showPreview(now.live_preview);
+        }
+      }
+    }
+
+    /* --- A run --- */
+    /* What the fields say, or null if one of them cannot be used. */
+    async function settings() {
+      var numbers = {
+        steps: 'steps', width: 'width', height: 'height', batch_size: 'batch-size', cfg_scale: 'cfg'
+      };
+      if (input) numbers.denoising_strength = 'denoise';
+      var result = {
+        prompt: field('prompt').value,
+        negative_prompt: field('negative').value,
+        sampler_name: chosen(tab + '-sampler')[0],
+        scheduler: chosen(tab + '-scheduler')[0]
+      };
+
+      var wrong = Object.values(numbers).concat('batch-count').map(field).filter(function (box) {
+        return box.value === '' || !box.checkValidity();
+      })[0];
+      if (wrong) {
+        wrong.focus();
+        if (wrong.reportValidity()) UI.toast('This field needs a number');
+        return null;
+      }
+      Object.keys(numbers).forEach(function (name) { result[name] = Number(field(numbers[name]).value); });
+
+      var seed = field('seed').value.trim() || '-1';
+      if (!/^(-1|\d+)$/.test(seed)) {
+        field('seed').focus();
+        UI.toast('The seed has to be a whole number, or -1');
+        return null;
+      }
+      result.seed = Number(seed);
+
+      if (!chosen('checkpoint').length) {
+        UI.toast('Pick a checkpoint in the Models tab first');
+        return null;
+      }
+      if (input) {
+        if (!source) {
+          UI.toast('Choose an input image first');
+          return null;
+        }
+        result.init_images = [await Forge.dataURL(source.file)];
+      }
+      return result;
+    }
+
+    /* Each batch is a request of its own, so its images show as soon as they
+       are done, and no request lasts long enough for a browser to give up on
+       it. The seeds count up from the first, as they do in Forge. */
+    async function run() {
+      var body = await settings();
+      if (!body) return;
+      var count = Number(field('batch-count').value);
+      var models = { checkpoint: chosen('checkpoint')[0], modules: chosen('modules') };
+      var begun = false;
+
+      /* The last results stay until there is something to replace them. */
+      function begin() {
+        if (begun) return;
+        begun = true;
+        images.forEach(function (image) { URL.revokeObjectURL(image.url); });
+        images = [];
+        gallery.style.setProperty('--ratio', body.width + ' / ' + body.height);
+      }
+
+      for (var batch = 0; batch < count && !stopping; batch++) {
+        var task = 'generator-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        watched = task;
+        watch(task, batch, count, begin);
+        var made = await Forge.generate(tab + '2img', task, body, models);
+        watched = null;
+        preview = null;
+        begin();
+        made.forEach(function (image) {
+          images.push({ url: URL.createObjectURL(image.blob), type: image.blob.type.split('/')[1], seed: image.seed });
+        });
+        show();
+        if (!made.length) break;
+        var last = made[made.length - 1].seed;
+        seedGroup.setAttribute('data-last-seed', last);
+        seedGroup.querySelector('[data-seed-reuse]').disabled = false;
+        body.seed = last + 1;
+      }
+    }
+
+    button.addEventListener('click', async function () {
+      if (running) {
+        stopping = true;
+        button.disabled = true;
+        button.textContent = 'Stopping…';
+        return;
+      }
+      running = true;
+      stopping = false;
+      button.textContent = 'Stop';
+      button.classList.add('button-danger');
+      say(0, 'Starting');
+      progress.hidden = false;
+      try {
+        await run();
+      } catch (error) {
+        fail(error);
+      }
+      watched = null;
+      running = false;
+      if (preview) {
+        preview = null;
+        show();
+      }
+      progress.hidden = true;
+      button.disabled = false;
+      button.textContent = 'Generate';
+      button.classList.remove('button-danger');
+    });
+  });
+
+  /* --- Tagger ------------------------------------------------------------------ */
+  (function () {
+    var panel = document.getElementById('panel-tagger');
+    var output = document.getElementById('tagger-output');
+    var button = panel.querySelector('[data-interrogate]');
+    var images = [];
+
+    panel.querySelector('[data-image-input]').addEventListener('imageschange', function (event) {
+      images = event.detail.images;
+    });
+
+    button.addEventListener('click', async function () {
+      var model = chosen('tagger-model')[0];
+      var batch = images;
+      if (!batch.length) return UI.toast('Choose an image first');
+      if (!model) return UI.toast('Pick an interrogator first');
+      var results = [];
+      button.disabled = true;
+      output.value = '';
+      try {
+        for (var index = 0; index < batch.length; index++) {
+          button.textContent = batch.length > 1 ? 'Interrogating ' + (index + 1) + ' of ' + batch.length + '…' : 'Interrogating…';
+          var tags = await Forge.interrogate(batch[index].file, model);
+          /* The tags are for images that are no longer there. */
+          if (batch !== images) break;
+          results.push(batch.length > 1 ? batch[index].name + '\n' + tags : tags);
+          output.value = results.join('\n\n');
+        }
+      } catch (error) {
+        fail(error);
+      }
+      button.disabled = false;
+      button.textContent = 'Interrogate image';
+    });
+
+    var unload = panel.querySelector('[data-unload]');
+    unload.addEventListener('click', function () {
+      busy(unload, async function () { UI.toast(await Forge.unloadInterrogators()); });
+    });
+  })();
+
+  /* --- Lists from Forge ---------------------------------------------------------- */
+  (function () {
+    var banner = document.querySelector('[data-offline]');
+    var retry = banner.querySelector('button');
+
+    function byName(a, b) { return a.name.localeCompare(b.name); }
+
+    /* The same list in txt2img and img2img, each with its own choice. */
+    function fillBoth(name, options, usual) {
+      ['txt-', 'img-'].forEach(function (tab) {
+        var picked = chosen(tab + name);
+        fillDropdown(tab + name, options, picked.length ? picked : [usual]);
+      });
+    }
+
+    async function loadCheckpoints(picked) {
+      var items = (await Forge.checkpoints()).sort(byName);
+      fillDropdown('checkpoint', items.map(function (item) {
+        return { value: item.name, label: (item.folder ? item.folder + '/' : '') + item.title };
+      }), picked);
+      fillLibrary.checkpoints(items);
+    }
+
+    async function loadModules(picked) { fillDropdown('modules', await Forge.modules(), picked); }
+
+    async function loadLoras() { fillLibrary.loras((await Forge.loras()).sort(byName)); }
+
+    async function loadInterrogators() {
+      var picked = chosen('tagger-model');
+      fillDropdown('tagger-model', await Forge.interrogators(), picked.length ? picked : ['WD14 EVA02 v3 Large']);
+    }
+
+    /* Starts with the checkpoint that is picked in Forge. */
+    async function start() {
+      var current = await Forge.current();
+      await Promise.all([
+        Forge.samplers().then(function (list) { fillBoth('sampler', list, 'DPM++ 2M'); }),
+        Forge.schedulers().then(function (list) { fillBoth('scheduler', list, 'Karras'); }),
+        loadCheckpoints([current.checkpoint]),
+        loadModules(current.modules),
+        loadLoras()
+      ]);
+    }
+
+    async function connect() {
+      retry.disabled = true;
+      try {
+        await start();
+        banner.hidden = true;
+      } catch (error) {
+        banner.querySelector('.banner-text').textContent = error.message +
+          (error.offline ? '. Start it with webui-user.bat, then retry.' : '');
+        banner.hidden = false;
+      }
+      retry.disabled = false;
+    }
+    retry.addEventListener('click', connect);
+    connect();
+
+    /* This list comes in a file of 3 MB, so it waits until the tab is opened. */
+    var tagger = document.getElementById('panel-tagger');
+    var asked = false;
+    new MutationObserver(function () {
+      if (tagger.hidden || asked) return;
+      asked = true;
+      loadInterrogators().catch(function (error) {
+        asked = false;
+        fail(error);
+      });
+    }).observe(tagger, { attributes: true, attributeFilter: ['hidden'] });
+
+    var REFRESH = {
+      checkpoints: async function () {
+        await Forge.refreshCheckpoints();
+        await loadCheckpoints(chosen('checkpoint'));
+      },
+      loras: async function () {
+        await Forge.refreshLoras();
+        await loadLoras();
+      },
+      models: async function () {
+        await Forge.refreshModules();
+        await Promise.all([REFRESH.checkpoints(), loadModules(chosen('modules'))]);
+      },
+      interrogators: loadInterrogators
+    };
+    each('[data-refresh]', function (button) {
+      button.addEventListener('click', function () { busy(button, REFRESH[button.getAttribute('data-refresh')]); });
+    });
   })();
 
   /* --- Image inputs --------------------------------------------------------- */
@@ -1146,7 +1640,7 @@
     var list = root.querySelector('.file-list');
     var output = document.getElementById(root.getAttribute('data-clears'));
     var mode = 'single';
-    var images = [{ name: root.getAttribute('data-sample-name'), url: root.getAttribute('data-sample-src') }];
+    var images = [];
 
     var PROMPTS = {
       single: ['Drop an image here, or click to browse', 'Choose an image'],
@@ -1154,7 +1648,7 @@
       folder: ['Click to choose a folder', 'Choose a folder']
     };
 
-    function forget(image) { if (image.file) URL.revokeObjectURL(image.url); }
+    function forget(image) { URL.revokeObjectURL(image.url); }
 
     function row(image) {
       var item = document.createElement('div');
@@ -1209,7 +1703,7 @@
       list.textContent = '';
       images.forEach(function (image) { list.appendChild(row(image)); });
       showSize();
-      root.dispatchEvent(new CustomEvent('imageschange', { detail: { count: images.length } }));
+      root.dispatchEvent(new CustomEvent('imageschange', { detail: { count: images.length, images: images } }));
     }
 
     function showSize() {
