@@ -7,14 +7,25 @@
 (function () {
   'use strict';
 
-  /* What webui-user.bat passes as --port. */
-  var PORT = 7861;
-
   /* Forge listens on IPv4 only, and a browser tries "localhost" as IPv6 first,
      which costs a fifth of a second on each connection. */
   var host = location.hostname;
   if (!host || host === 'localhost') host = '127.0.0.1';
-  var BASE = 'http://' + host + ':' + PORT;
+
+  /* Forge's address. Its port is in config.toml, which backend/server.py reads. */
+  var found = null;
+  async function base() {
+    if (!found) {
+      var answer;
+      try {
+        answer = await (await fetch('/api/forge')).json();
+      } catch (e) {
+        throw new Error('No answer from backend/server.py. If it was updated, start it again');
+      }
+      found = 'http://' + host + ':' + answer.port;
+    }
+    return found;
+  }
 
   /* --- Requests --------------------------------------------------------------- */
   /* Forge words an error in one of several fields. A request it finds invalid
@@ -30,11 +41,12 @@
   }
 
   async function request(path, options) {
+    var forge = await base();
     var response;
     try {
-      response = await fetch(BASE + path, options);
+      response = await fetch(forge + path, options);
     } catch (e) {
-      var error = new Error('No answer from Forge at ' + BASE);
+      var error = new Error('No answer from Forge at ' + forge);
       error.offline = true;
       throw error;
     }
@@ -142,7 +154,7 @@
     var card = await get('/sd_extra_networks/get-single-card?' +
       new URLSearchParams({ page: page, tabname: 'txt2img', name: name }));
     var image = parseHTML(card.html).querySelector('img.preview');
-    return image ? BASE + '/' + image.getAttribute('src').replace(/^\.?\//, '') : '';
+    return image ? await base() + '/' + image.getAttribute('src').replace(/^\.?\//, '') : '';
   }
 
   /* --- Generating --------------------------------------------------------------- */

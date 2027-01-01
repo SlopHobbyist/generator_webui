@@ -1,0 +1,17 @@
+# Copy this file to config.toml and change what differs on your computer. A line
+# that starts with # is not in use, and shows the default.
+#
+# Keep paths in 'single quotes', so that Windows paths work as they are.
+
+# The folder of sd-webui-forge-neo. By default, the one beside this repository.
+#forge = '../sd-webui-forge-neo'
+
+# The folder that Forge has its models in. Only needed if you start Forge with
+# --model-ref. By default, the "models" folder inside the Forge folder.
+#models = 'D:\models'
+
+# The port that Forge is on.
+#forge_port = 7860
+
+# The port for this page.
+#port = 8000

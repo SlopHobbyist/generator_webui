@@ -111,3 +111,6 @@ lighthouse/
 
 # The Civitai API key
 civitai-key.txt
+
+# Paths and ports of this computer
+/config.toml

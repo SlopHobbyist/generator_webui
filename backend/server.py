@@ -8,6 +8,8 @@ It also searches Civitai and downloads from there, which is in civitai.py.
 Run "python backend/server.py", then open http://localhost:8000/. It needs
 nothing but Python. Like Forge with --listen, it is open to the whole network
 and asks for no password.
+
+Where Forge is comes from config.toml. See config.example.toml.
 """
 
 import argparse
@@ -18,6 +20,7 @@ import json
 import os
 import socket
 import threading
+import tomllib
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,18 +29,18 @@ from urllib.parse import parse_qs, urlsplit
 from civitai import Civitai, bases
 from errors import ApiError
 
-FORGE = Path(r"C:\sd-webui-forge-neo")
-# What webui-user.bat passes to Forge as --model-ref. Downloads go in the Lora and
-# Stable-diffusion folders below it.
-MODELS = Path(r"C:\sd-webui-forge-neo\models")
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = ROOT / "config.toml"
+# These are the defaults. main() puts in what config.toml and the command line say.
+FORGE = ROOT.parent / "sd-webui-forge-neo"
+FORGE_PORT = 7860
 PORT = 8000
 
-ROOT = Path(__file__).resolve().parent.parent
 # The page uses these two folders. Nothing else in the repository is served.
 SERVED = [ROOT / "website", ROOT / "vendored"]
 MAX_BODY = 50 * 1024 * 1024
 
-civitai = Civitai(MODELS, ROOT / "civitai-key.txt")
+civitai = Civitai(FORGE / "models", ROOT / "civitai-key.txt")
 
 
 def forge_options():
@@ -270,6 +273,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", "/website/")
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif route == "/api/forge":
+            self.send_json({"port": FORGE_PORT})
         elif route == "/api/wildcards":
             self.answer(lambda: self.send_json({"files": list_wildcards(), "structured": list_structured_wildcards()}))
         elif route == "/api/wildcard":
@@ -362,15 +367,49 @@ class Server(ThreadingHTTPServer):
         super().server_bind()
 
 
+def read_config():
+    """What config.toml sets. Without the file, nothing."""
+    try:
+        config = tomllib.loads(CONFIG.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Could not read {CONFIG.name}: {error}\n"
+                         "Paths have to be in 'single quotes'.") from None
+    types = {"forge": str, "models": str, "forge_port": int, "port": int}
+    for name, value in config.items():
+        if name not in types:
+            raise SystemExit(f"{CONFIG.name} has an unknown setting: {name}")
+        if type(value) is not types[name]:
+            raise SystemExit(f"In {CONFIG.name}, {name} has to be " +
+                             ("a number" if types[name] is int else "a path in 'single quotes'"))
+    # A relative path is from the folder that config.toml is in.
+    for name in ("forge", "models"):
+        if name in config:
+            config[name] = (ROOT / config[name]).resolve()
+    return config
+
+
 def main():
-    global FORGE
-    parser = argparse.ArgumentParser(description="Serves Generator WebUI.")
-    parser.add_argument("--port", type=int, default=PORT)
-    parser.add_argument("--forge", type=Path, default=FORGE, help="the folder of sd-webui-forge-neo")
-    parser.add_argument("--models", type=Path, default=MODELS, help="the folder that Forge has its models in")
+    global FORGE, FORGE_PORT
+    config = read_config()
+    parser = argparse.ArgumentParser(description="Serves Generator WebUI.",
+                                     epilog="These go before what config.toml says.")
+    parser.add_argument("--port", type=int, default=config.get("port", PORT), help="the port for the page")
+    parser.add_argument("--forge", type=Path, default=config.get("forge", FORGE),
+                        help="the folder of sd-webui-forge-neo")
+    parser.add_argument("--forge-port", type=int, default=config.get("forge_port", FORGE_PORT),
+                        help="the port that Forge is on")
+    parser.add_argument("--models", type=Path, default=config.get("models"),
+                        help="the folder that Forge has its models in, if not its own")
     options = parser.parse_args()
     FORGE = options.forge
-    civitai.models = options.models
+    FORGE_PORT = options.forge_port
+    civitai.models = options.models or FORGE / "models"
+    for folder, name in ((FORGE, "forge"), (civitai.models, "models")):
+        if not folder.is_dir():
+            print(f'There is no folder at {folder}. Set "{name}" in {CONFIG.name}.', flush=True)
+            break  # By default, the second is inside the first.
     try:
         server = Server(("::", options.port), Handler)
     except OSError:

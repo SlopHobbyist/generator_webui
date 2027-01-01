@@ -2,16 +2,50 @@
 
 ## About
 
-Simple webui for "automatic1111 sd-webui-forge-neo" and "lm studio". For local use over LAN.
+Simple webui for "automatic1111 sd-webui-forge-neo". For local use over LAN.
 
 ## Running
 
-1. Start sd-webui-forge-neo with `--api`, and with `--listen` to use this from other devices. Its port is set at the top of `website/forge.js`.
-2. Run `python backend/server.py` and open http://localhost:8000/. It needs Python 3.11 or later and nothing else. `--forge` takes the path of the Forge folder, and `--port` another port.
+1. Clone this repository beside your `sd-webui-forge-neo` folder, together with its submodule:
+
+   ```
+   git clone --recurse-submodules <address of this repository>
+   ```
+
+   If you already cloned it without the submodule, run `git submodule update --init` in it.
+2. Start [sd-webui-forge-neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) with `--api`, and with `--listen` to use this from other devices.
+3. Run `python backend/server.py` and open http://localhost:8000/. It needs Python 3.11 or later and nothing else.
 
 Images are saved by Forge, in its own output folder.
 
-The Download tab gets LoRAs and checkpoints from Civitai, and puts them in the `Lora` and `Stable-diffusion` folders below the one given with `--models`. This should be the folder that Forge gets with `--model-ref`. Downloads need an API key, which you get at https://civitai.com/user/account. Put it in a file named `civitai-key.txt` beside this one. Anyone who can open the page can start downloads with it, but the page never shows the key.
+## Settings
+
+If Forge is in another folder, is not on port 7860, or gets its models from elsewhere with `--model-ref`, copy `config.example.toml` to `config.toml` and change it there. Start the server again afterwards.
+
+| Setting | What it is | Default |
+| --- | --- | --- |
+| `forge` | The folder of sd-webui-forge-neo | `sd-webui-forge-neo`, beside this repository |
+| `models` | The folder that Forge has its models in. The same as `--model-ref`, if you use that | `models` in the Forge folder |
+| `forge_port` | The port that Forge is on | `7860` |
+| `port` | The port for this page | `8000` |
+
+`--forge`, `--models`, `--forge-port` and `--port` do the same for one run.
+
+## Forge extensions
+
+Generating images, PNG Info and downloads work without any extensions. These parts need one:
+
+| Extension | What needs it |
+| --- | --- |
+| [sd-dynamic-prompts](https://github.com/adieyal/sd-dynamic-prompts) | The Wildcards tab, and wildcards in prompts |
+| [a1111-sd-webui-tagcomplete](https://github.com/DominikDoom/a1111-sd-webui-tagcomplete) | Tag completion while you type a prompt, and listing wildcards that are in `.yaml` files |
+| [stable-diffusion-webui-wd14-tagger](https://github.com/hirorohi03/stable-diffusion-webui-wd14-tagger) | The Tagger tab |
+
+Install them in Forge under Extensions > Install from URL, then restart Forge. Keep the folder names of the first two as they are, since their files are read from `extensions/sd-dynamic-prompts` and `extensions/a1111-sd-webui-tagcomplete`.
+
+## Downloads
+
+The Download tab gets LoRAs and checkpoints from Civitai, and puts them in the `Lora` and `Stable-diffusion` folders of the models folder. Downloads need an API key, which you get at https://civitai.com/user/account. Put it in a file named `civitai-key.txt` beside this one. Anyone who can open the page can start downloads with it, but the page never shows the key.
 
 ## License
 
