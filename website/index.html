@@ -24,8 +24,8 @@
   runs the rest of the page. forge.js talks to sd-webui-forge-neo, and holds the
   port it is on.
 
-  The lists of samplers, schedule types, checkpoints, VAEs, LoRAs and
-  interrogators start out empty here and are filled from Forge.
+  The lists of samplers, schedule types, upscalers, checkpoints, VAEs, LoRAs
+  and interrogators start out empty here and are filled from Forge.
 
   The wildcards and the tags for completion are files of two Forge extensions,
   sd-dynamic-prompts and a1111-sd-webui-tagcomplete. files.js gets them from
@@ -107,6 +107,56 @@
           <input class="slider" type="range" aria-label="Sampling steps slider" min="1" max="150" step="1" value="20">
           <input class="input" id="txt-steps" type="number" data-picker min="1" max="150" step="1" value="20">
         </div>
+      </div>
+
+      <!-- The switch lies over the summary and is not inside it, since a summary is
+           a button itself. -->
+      <div class="hires">
+        <label class="switch"><input type="checkbox" role="switch" id="txt-hires" aria-label="Use Hires. fix"><span class="switch-track"><span class="switch-thumb"></span></span></label>
+        <details class="panel">
+          <summary class="panel-summary">Hires. fix</summary>
+          <div class="panel-content">
+          <div class="field">
+            <label class="field-label" for="txt-hires-upscaler-input">Upscaler</label>
+            <div class="combobox" id="txt-hires-upscaler" data-combobox data-filter="none">
+              <input class="input" id="txt-hires-upscaler-input" type="text" readonly>
+              <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+              <div class="combobox-popup">
+                <ul class="listbox"></ul>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="txt-hires-steps">Hires steps</label>
+            <div class="slider-row" data-slider-box>
+              <input class="slider" type="range" aria-label="Hires steps slider" min="0" max="150" step="1" value="24">
+              <input class="input" id="txt-hires-steps" type="number" data-picker min="0" max="150" step="1" value="24" aria-describedby="txt-hires-steps-hint">
+            </div>
+            <p class="field-hint" id="txt-hires-steps-hint">0 uses the number of sampling steps</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="txt-hires-denoise">Denoising strength</label>
+            <div class="slider-row" data-slider-box>
+              <input class="slider" type="range" aria-label="Denoising strength slider" min="0.00" max="1.00" step="0.01" value="0.60">
+              <input class="input" id="txt-hires-denoise" type="number" data-picker min="0.00" max="1.00" step="0.01" value="0.60">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="txt-hires-scale">Upscale by</label>
+            <div class="slider-row" data-slider-box>
+              <input class="slider" type="range" aria-label="Upscale by slider" min="1.00" max="4.00" step="0.05" value="2.00">
+              <input class="input" id="txt-hires-scale" type="number" data-picker min="1.00" max="4.00" step="0.05" value="2.00">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="txt-hires-cfg">Hires CFG Scale</label>
+            <div class="slider-row" data-slider-box>
+              <input class="slider" type="range" aria-label="Hires CFG Scale slider" min="1.0" max="24.0" step="0.1" value="4.5">
+              <input class="input" id="txt-hires-cfg" type="number" data-picker min="1.0" max="24.0" step="0.1" value="4.5">
+            </div>
+          </div>
+          </div>
+        </details>
       </div>
 
       <div class="generator-size" data-size>

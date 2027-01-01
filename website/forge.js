@@ -121,6 +121,15 @@
     });
   }
 
+  /* What Hires. fix can upscale with: the latent modes, then the upscalers that
+     work on the image itself. */
+  async function upscalers() {
+    var lists = await Promise.all([get('/sdapi/v1/latent-upscale-modes'), get('/sdapi/v1/upscalers')]);
+    return lists[0].concat(lists[1]).map(function (upscaler) {
+      return { value: upscaler.name, label: upscaler.name };
+    });
+  }
+
   /* What is picked in Forge itself. */
   async function current() {
     var options = await get('/sdapi/v1/options');
@@ -281,6 +290,7 @@
     modules: modules,
     samplers: samplers,
     schedulers: schedulers,
+    upscalers: upscalers,
     current: current,
     preview: preview,
     /* These have Forge look at its folders again. */

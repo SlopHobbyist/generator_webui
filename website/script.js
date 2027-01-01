@@ -132,6 +132,14 @@
     });
   });
 
+  /* --- Hires. fix ------------------------------------------------------------ */
+  /* Its settings open when it is switched on, and fold away when it is not in
+     use. They can still be opened and closed by themselves. */
+  each('.hires', function (section) {
+    var toggle = section.querySelector('[role="switch"]');
+    toggle.addEventListener('change', function () { section.querySelector('details').open = toggle.checked; });
+  });
+
   /* --- Width, height, presets and aspect ratio ------------------------------ */
   each('[data-size]', function (group) {
     var width = group.querySelector('[data-size-width]');
@@ -1393,7 +1401,28 @@
         return true;
       });
       if (field('denoise')) copy('Denoising strength', number('denoise'));
+      if (field('hires') && Object.keys(settings).length) sendHires();
       return skipped;
+
+      /* Unlike the rest, this is switched off for an image that was made without
+         it, since that image could not be made again with it on. */
+      function sendHires() {
+        var used = ['Hires upscale', 'Hires upscaler', 'Hires resize'].some(function (name) {
+          return settings[name] !== undefined;
+        });
+        if (field('hires').checked !== used) field('hires').click();
+        if (!used) return;
+        /* Left out of an image where they are those of the first pass. */
+        settings['Hires steps'] = settings['Hires steps'] || '0';
+        settings['Hires CFG Scale'] = settings['Hires CFG Scale'] || settings['CFG scale'];
+        copy('Hires upscaler', choice('hires-upscaler'));
+        copy('Hires steps', number('hires-steps'));
+        copy('Denoising strength', number('hires-denoise'));
+        copy('Hires upscale', number('hires-scale'));
+        copy('Hires CFG Scale', number('hires-cfg'));
+        /* A size in pixels, for which there is no field. */
+        copy('Hires resize', function () { return false; });
+      }
     }
 
     function send(tab) {
@@ -1564,17 +1593,31 @@
         steps: 'steps', width: 'width', height: 'height', batch_size: 'batch-size', cfg_scale: 'cfg'
       };
       if (input) numbers.denoising_strength = 'denoise';
+      var hires = !!field('hires') && field('hires').checked;
+      if (hires) {
+        Object.assign(numbers, {
+          hr_second_pass_steps: 'hires-steps', denoising_strength: 'hires-denoise', hr_scale: 'hires-scale', hr_cfg: 'hires-cfg'
+        });
+      }
       var result = {
         prompt: field('prompt').value,
         negative_prompt: field('negative').value,
         sampler_name: chosen(tab + '-sampler')[0],
         scheduler: chosen(tab + '-scheduler')[0]
       };
+      if (hires) {
+        result.enable_hr = true;
+        result.hr_upscaler = chosen(tab + '-hires-upscaler')[0];
+        /* Forge fails without this. It keeps the VAE and text encoders. */
+        result.hr_additional_modules = ['Use same choices'];
+      }
 
       var wrong = Object.values(numbers).concat('batch-count').map(field).filter(function (box) {
         return box.value === '' || !box.checkValidity();
       })[0];
       if (wrong) {
+        var fold = wrong.closest('details');
+        if (fold) fold.open = true;
         wrong.focus();
         if (wrong.reportValidity()) UI.toast('This field needs a number');
         return null;
@@ -1745,12 +1788,15 @@
 
     function byName(a, b) { return a.name.localeCompare(b.name); }
 
+    /* Keeps what is picked. At first that is nothing, and "usual" gets picked. */
+    function fillKeeping(id, options, usual) {
+      var picked = chosen(id);
+      fillDropdown(id, options, picked.length ? picked : [usual]);
+    }
+
     /* The same list in txt2img and img2img, each with its own choice. */
     function fillBoth(name, options, usual) {
-      ['txt-', 'img-'].forEach(function (tab) {
-        var picked = chosen(tab + name);
-        fillDropdown(tab + name, options, picked.length ? picked : [usual]);
-      });
+      ['txt-', 'img-'].forEach(function (tab) { fillKeeping(tab + name, options, usual); });
     }
 
     async function loadCheckpoints(picked) {
@@ -1773,8 +1819,7 @@
     loadWildcards().catch(fail);
 
     async function loadInterrogators() {
-      var picked = chosen('tagger-model');
-      fillDropdown('tagger-model', await Forge.interrogators(), picked.length ? picked : ['WD14 EVA02 v3 Large']);
+      fillKeeping('tagger-model', await Forge.interrogators(), 'WD14 EVA02 v3 Large');
     }
 
     /* Starts with the checkpoint that is picked in Forge. */
@@ -1783,6 +1828,7 @@
       await Promise.all([
         Forge.samplers().then(function (list) { fillBoth('sampler', list, 'DPM++ 2M'); }),
         Forge.schedulers().then(function (list) { fillBoth('scheduler', list, 'Karras'); }),
+        Forge.upscalers().then(function (list) { fillKeeping('txt-hires-upscaler', list, 'Latent'); }),
         loadCheckpoints([current.checkpoint]),
         loadModules(current.modules),
         loadLoras()
