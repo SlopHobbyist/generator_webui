@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 1024" width="768" height="1024">
+  <rect x="0" y="0" width="768" height="650" fill="#3d4a66"/>
+  <rect x="0" y="150" width="768" height="500" fill="#5b5d78"/>
+  <rect x="0" y="290" width="768" height="360" fill="#866f83"/>
+  <rect x="0" y="420" width="768" height="230" fill="#b58587"/>
+  <rect x="0" y="530" width="768" height="120" fill="#d9a287"/>
+  <circle cx="570" cy="520" r="62" fill="#f3cfa0"/>
+  <path d="M0 642L0 616C48 616 48 627 96 627C144 627 144 603 192 603C240 603 240 623 288 623C336 623 336 630 384 630C432 630 432 602 480 602C528 602 528 559 576 559C624 559 624 569 672 569C720 569 720 572 768 572V642z" fill="#6d6a84"/>
+  <rect x="0" y="640" width="768" height="384" fill="#4a5876"/>
+  <rect x="0" y="730" width="768" height="294" fill="#3d4a66"/>
+  <rect x="0" y="840" width="768" height="184" fill="#313c55"/>
+  <rect x="510" y="662" width="119" height="6" fill="#f3cfa0" rx="3" opacity="0.50"/>
+  <rect x="506" y="688" width="127" height="6" fill="#f3cfa0" rx="3" opacity="0.46"/>
+  <rect x="516" y="714" width="108" height="6" fill="#f3cfa0" rx="3" opacity="0.41"/>
+  <rect x="515" y="740" width="109" height="6" fill="#f3cfa0" rx="3" opacity="0.37"/>
+  <rect x="520" y="766" width="100" height="6" fill="#f3cfa0" rx="3" opacity="0.33"/>
+  <rect x="536" y="792" width="68" height="6" fill="#f3cfa0" rx="3" opacity="0.28"/>
+  <rect x="541" y="818" width="58" height="6" fill="#f3cfa0" rx="3" opacity="0.24"/>
+  <rect x="533" y="844" width="74" height="6" fill="#f3cfa0" rx="3" opacity="0.19"/>
+  <path d="M380 274L768 190V372L380 296z" fill="#f5d48a" opacity="0.24"/>
+  <path d="M0 1024V842L96 800L190 792L262 752L392 742L520 752L586 800L640 872L720 930L768 1024z" fill="#1f2638"/>
+  <path d="M392 742L520 752L586 800L560 862L610 940L560 1024H430L452 900L410 820z" fill="#2f3850"/>
+  <path d="M262 752L286 340H394L418 752z" fill="#ece6e0"/>
+  <path d="M279 460L283 392H397L401 460z" fill="#b0664f"/>
+  <path d="M270 614L275 530H405L410 614z" fill="#b0664f"/>
+  <path d="M262 752L265.500 690H414.500L418 752z" fill="#b0664f"/>
+  <path d="M358 340H394L418 752H372z" fill="#000" opacity=".14"/>
+  <rect x="268" y="322" width="144" height="20" fill="#7d4438"/>
+  <rect x="300" y="246" width="80" height="76" fill="#f5d48a"/>
+  <rect x="336" y="246" width="8" height="76" fill="#7d4438"/>
+  <path d="M284 248L340 190L396 248z" fill="#7d4438"/>
+  <rect x="330" y="560" width="20" height="30" fill="#7d4438"/>
+</svg>

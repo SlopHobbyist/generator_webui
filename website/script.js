@@ -17,6 +17,12 @@
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /* --- Tabs ----------------------------------------------------------------- */
+  /* A tab at the edge of a narrow screen scrolls fully into view when picked. */
+  each('.app-tabs > .tab', function (tab) {
+    tab.addEventListener('click', function () { tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  });
+
   /* --- Dropdowns ------------------------------------------------------------ */
   /* The kit's combobox opens from its arrow. These also open from anywhere on
      the field, as a select does. */
@@ -157,8 +163,8 @@
     /* What the stylesheet lets the controls' share be, for this window. */
     function limits() {
       var style = getComputedStyle(root);
-      /* Measured on <main>, which every workspace fills, since the Models tab
-         shows no workspace. */
+      /* Measured on <main>, which every workspace fills, since the model
+         tabs show no workspace. */
       var box = getComputedStyle(document.querySelector('.workspace'));
       var width = document.getElementById('main').clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
       var gap = parseFloat(style.getPropertyValue('--space-5'));
@@ -285,6 +291,252 @@
     viewer.addEventListener('click', function (event) {
       if (event.target.closest('img, button, a')) return;
       viewer.querySelector('[data-lightbox-close]').click();
+    });
+  })();
+
+  /* --- LoRA and checkpoint grids --------------------------------------------- */
+  (function () {
+    var checkpointBox = document.getElementById('checkpoint');
+    var refreshers = [];
+
+    function refresh() { refreshers.forEach(function (run) { run(); }); }
+
+    function titleOf(card) { return card.querySelector('.library-title').textContent; }
+
+    /* --- What is selected --- */
+    /* The dropdown in the Models tab holds the checkpoint, so the two always
+       agree. */
+    function currentCheckpoint() {
+      return checkpointBox.querySelector('.listbox-option[aria-selected="true"]').dataset.value;
+    }
+
+    function currentBase() {
+      var name = currentCheckpoint();
+      var base = '';
+      each('#panel-checkpoints .library-card', function (card) {
+        if (titleOf(card) === name) base = card.dataset.base;
+      });
+      return base;
+    }
+
+    /* A LoRA is selected by its tag in the positive prompt, which is where the
+       backend reads it. That is the prompt of txt2img or img2img, whichever was
+       open last. */
+    var TAG = /\s*<lora:([^:>]+)[^>]*>/g;
+    var target = { name: 'txt2img', prompt: document.getElementById('txt-prompt') };
+
+    function promptLoras() {
+      var names = [];
+      target.prompt.value.replace(TAG, function (tag, name) { names.push(name); });
+      return names;
+    }
+
+    var KINDS = {
+      checkpoints: {
+        selected: function () { return [currentCheckpoint()]; },
+        toggle: function (name) {
+          each('.listbox-option', function (option) {
+            if (option.dataset.value === name) option.click();
+          }, checkpointBox);
+        },
+        note: function () { return ''; }
+      },
+      loras: {
+        selected: promptLoras,
+        toggle: function (name) {
+          var prompt = target.prompt;
+          if (promptLoras().indexOf(name) > -1) {
+            prompt.value = prompt.value.replace(TAG, function (tag, other) {
+              return other === name ? '' : tag;
+            }).replace(/^\s+/, '');
+          } else {
+            prompt.value = (prompt.value.replace(/\s+$/, '') + ' <lora:' + name + ':1>').replace(/^\s+/, '');
+          }
+          prompt.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        note: function () {
+          return ' · ' + (promptLoras().length || 'none') + ' in the ' + target.name + ' prompt';
+        }
+      }
+    };
+
+    [['txt2img', 'panel-txt', 'txt-prompt'], ['img2img', 'panel-img', 'img-prompt']].forEach(function (tab) {
+      var panel = document.getElementById(tab[1]);
+      var prompt = document.getElementById(tab[2]);
+      prompt.addEventListener('input', refresh);
+      new MutationObserver(function () {
+        if (panel.hidden) return;
+        target = { name: tab[0], prompt: prompt };
+        refresh();
+      }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    checkpointBox.querySelector('[data-combobox-value]').addEventListener('change', refresh);
+
+    /* --- A switch that is remembered --- */
+    function remember(input, key) {
+      try { input.checked = localStorage.getItem(key) === 'true'; } catch (e) {}
+      input.addEventListener('change', function () {
+        try { localStorage.setItem(key, input.checked); } catch (e) {}
+      });
+    }
+
+    /* "ink wash" finds ink_wash_xl. */
+    function words(text) { return text.toLowerCase().split(/[\s_.-]+/).filter(Boolean); }
+
+    each('[data-library]', function (root) {
+      var key = root.getAttribute('data-library');
+      var noun = root.getAttribute('data-noun');
+      var kind = KINDS[key];
+      var search = root.querySelector('[data-library-search]');
+      var works = root.querySelector('[data-library-works]');
+      var showFolders = root.querySelector('[data-library-show-folders]');
+      var status = root.querySelector('.library-status');
+      var nav = root.querySelector('.library-folders');
+      var grid = root.querySelector('.library-grid');
+      var empty = root.querySelector('.library-empty');
+      var cards = Array.prototype.slice.call(root.querySelectorAll('.library-card'));
+      var folders = [];
+      var folder = '';
+
+      /* A folder holds what is in its subfolders too. */
+      function inside(path, parent) { return !parent || path === parent || path.indexOf(parent + '/') === 0; }
+
+      /* --- The folder list --- */
+      function folderRow(path, label, iconName) {
+        var item = document.createElement('li');
+        var row = document.createElement('div');
+        row.className = 'library-folder';
+
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tree-leaf';
+        button.appendChild(UI.icon(iconName, 'icon-sm'));
+        var name = document.createElement('span');
+        name.className = 'grow text-truncate';
+        name.textContent = label;
+        button.appendChild(name);
+        var count = document.createElement('span');
+        count.className = 'text-caption text-muted';
+        button.appendChild(count);
+        button.addEventListener('click', function () {
+          folder = path;
+          show();
+          grid.scrollTop = 0;
+        });
+
+        row.appendChild(button);
+        item.appendChild(row);
+        folders.push({ path: path, button: button, count: count });
+        return item;
+      }
+
+      function addFold(item, list, path, label) {
+        var fold = document.createElement('button');
+        fold.type = 'button';
+        fold.className = 'button button-icon button-icon-sm library-fold';
+        fold.setAttribute('aria-label', 'Subfolders of ' + label);
+        fold.setAttribute('aria-expanded', 'true');
+        fold.appendChild(UI.icon('chevron_right', 'icon-sm'));
+        fold.addEventListener('click', function () {
+          list.hidden = !list.hidden;
+          fold.setAttribute('aria-expanded', String(!list.hidden));
+          /* The open folder would be out of sight. */
+          if (list.hidden && folder !== path && inside(folder, path)) {
+            folder = path;
+            show();
+          }
+        });
+        item.firstChild.insertBefore(fold, item.firstChild.firstChild);
+      }
+
+      (function buildFolders() {
+        var tree = {};
+        cards.forEach(function (card) {
+          card.dataset.folder.split('/').filter(Boolean).reduce(function (level, name) {
+            return level[name] || (level[name] = {});
+          }, tree);
+        });
+
+        function build(level, parent) {
+          var list = document.createElement('ul');
+          Object.keys(level).sort().forEach(function (name) {
+            var path = parent ? parent + '/' + name : name;
+            var item = folderRow(path, name, 'folder');
+            if (Object.keys(level[name]).length) {
+              var inner = build(level[name], path);
+              addFold(item, inner, path, name);
+              item.appendChild(inner);
+            }
+            list.appendChild(item);
+          });
+          return list;
+        }
+
+        var list = build(tree, '');
+        list.className = 'tree';
+        list.insertBefore(folderRow('', 'All folders', 'grid_view'), list.firstChild);
+        nav.appendChild(list);
+      })();
+
+      /* --- What shows --- */
+      function show() {
+        var base = currentBase();
+        var wanted = words(search.value);
+        var selected = kind.selected();
+        /* Everything but the folder, so the folder counts show where the
+           matches are. */
+        var matches = cards.filter(function (card) {
+          var title = words(titleOf(card)).join(' ');
+          return wanted.every(function (word) { return title.indexOf(word) > -1; }) &&
+            /* One with no known base model might work, so it stays. */
+            (!works.checked || !base || !card.dataset.base || card.dataset.base === base);
+        });
+        var shown = matches.filter(function (card) { return inside(card.dataset.folder, folder); });
+
+        cards.forEach(function (card) {
+          card.hidden = shown.indexOf(card) < 0;
+          card.setAttribute('aria-pressed', String(selected.indexOf(titleOf(card)) > -1));
+        });
+        folders.forEach(function (entry) {
+          var count = matches.filter(function (card) { return inside(card.dataset.folder, entry.path); }).length;
+          entry.count.textContent = count;
+          entry.button.classList.toggle('is-empty', !count && entry.path !== folder);
+          entry.button.setAttribute('aria-pressed', String(entry.path === folder));
+        });
+
+        each('[data-checkpoint-name]', function (label) { label.textContent = currentCheckpoint(); }, root);
+        nav.hidden = !showFolders.checked;
+        grid.hidden = !shown.length;
+        empty.hidden = shown.length > 0;
+        var text = (shown.length < cards.length ? shown.length + ' of ' : '') +
+          cards.length + ' ' + noun + (cards.length === 1 ? '' : 's') + kind.note();
+        if (status.textContent !== text) status.textContent = text;
+      }
+
+      cards.forEach(function (card) {
+        var title = titleOf(card);
+        card.title = (card.dataset.folder ? card.dataset.folder + '/' : '') + title;
+        card.addEventListener('click', function () { kind.toggle(title); });
+      });
+      remember(works, 'generator-' + key + '-works');
+      remember(showFolders, 'generator-' + key + '-folders');
+      search.addEventListener('input', show);
+      works.addEventListener('change', show);
+      showFolders.addEventListener('change', function () {
+        /* With the list gone, nothing would say that a folder is open. */
+        if (!showFolders.checked) folder = '';
+        show();
+      });
+      root.querySelector('[data-library-clear]').addEventListener('click', function () {
+        search.value = '';
+        folder = '';
+        if (works.checked) works.click();
+        show();
+        search.focus();
+      });
+
+      refreshers.push(show);
+      show();
     });
   })();
 

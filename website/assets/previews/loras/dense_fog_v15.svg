@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 1024" width="768" height="1024">
+  <defs><linearGradient id="f" x2="0" y2="1"><stop offset="0" stop-color="#dfe4e5" stop-opacity="0"/><stop offset=".5" stop-color="#dfe4e5" stop-opacity=".9"/><stop offset="1" stop-color="#dfe4e5" stop-opacity="0"/></linearGradient></defs>
+  <rect x="0" y="0" width="768" height="650" fill="#aab4ba"/>
+  <rect x="0" y="150" width="768" height="500" fill="#b5bec3"/>
+  <rect x="0" y="290" width="768" height="360" fill="#c0c8cc"/>
+  <rect x="0" y="420" width="768" height="230" fill="#cad1d4"/>
+  <rect x="0" y="530" width="768" height="120" fill="#d3d9db"/>
+  <path d="M0 642L0 616C48 616 48 627 96 627C144 627 144 603 192 603C240 603 240 623 288 623C336 623 336 630 384 630C432 630 432 602 480 602C528 602 528 559 576 559C624 559 624 569 672 569C720 569 720 572 768 572V642z" fill="#b0babf"/>
+  <rect x="0" y="640" width="768" height="384" fill="#b3bdc2"/>
+  <rect x="0" y="730" width="768" height="294" fill="#a3aeb4"/>
+  <rect x="0" y="840" width="768" height="184" fill="#929ea5"/>
+  <path d="M380 274L768 190V372L380 296z" fill="#f4ecd2" opacity="0.5"/>
+  <path d="M0 1024V842L96 800L190 792L262 752L392 742L520 752L586 800L640 872L720 930L768 1024z" fill="#5d6970"/>
+  <path d="M392 742L520 752L586 800L560 862L610 940L560 1024H430L452 900L410 820z" fill="#78848b"/>
+  <path d="M262 752L286 340H394L418 752z" fill="#dfe3e4"/>
+  <path d="M279 460L283 392H397L401 460z" fill="#a08c86"/>
+  <path d="M270 614L275 530H405L410 614z" fill="#a08c86"/>
+  <path d="M262 752L265.500 690H414.500L418 752z" fill="#a08c86"/>
+  <path d="M358 340H394L418 752H372z" fill="#000" opacity=".14"/>
+  <rect x="268" y="322" width="144" height="20" fill="#8b7d79"/>
+  <rect x="300" y="246" width="80" height="76" fill="#f4ecd2"/>
+  <rect x="336" y="246" width="8" height="76" fill="#8b7d79"/>
+  <path d="M284 248L340 190L396 248z" fill="#8b7d79"/>
+  <rect x="330" y="560" width="20" height="30" fill="#8b7d79"/>
+  <rect x="0" y="420" width="768" height="260" fill="url(#f)"/>
+  <rect x="0" y="600" width="768" height="260" fill="url(#f)"/>
+  <rect x="0" y="760" width="768" height="240" fill="url(#f)"/>
+  <rect x="0" y="860" width="768" height="300" fill="url(#f)"/>
+</svg>

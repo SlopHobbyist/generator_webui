@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 1024" width="768" height="1024">
+  <rect x="0" y="0" width="768" height="1024" fill="#3f9aa6"/>
+  <rect x="0" y="180" width="768" height="844" fill="#64adae"/>
+  <rect x="0" y="340" width="768" height="684" fill="#93c2b3"/>
+  <rect x="0" y="480" width="768" height="544" fill="#cfd9b6"/>
+  <circle cx="210" cy="250" r="70" fill="#fdf3cf"/>
+  <path d="M420 620V430L452 400H560L590 430V500L640 512V620z" fill="#b9664a"/>
+  <path d="M520 620V400H560L590 430V500L640 512V620z" fill="#94503f"/>
+  <path d="M0 1024V640Q200 560 420 610T768 590V1024z" fill="#e6ab6a"/>
+  <path d="M0 1024V760Q240 620 470 730T768 700V1024z" fill="#d98f52"/>
+  <path d="M0 760Q240 620 470 730Q300 760 250 1024H0z" fill="#bb6f42"/>
+  <path d="M0 1024V900Q300 810 768 930V1024z" fill="#8a4b35"/>
+  <path d="M628 930V690a22 22 0 0 1 44 0V930zM628 850H590a30 30 0 0 1 -30 -30V770a16 16 0 0 1 32 0V812H628zM672 820H700V750a16 16 0 0 1 32 0V828a30 30 0 0 1 -30 30H672z" fill="#2f5a4a"/>
+</svg>

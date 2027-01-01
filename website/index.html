@@ -21,9 +21,13 @@
   MOCKUP. Nothing here talks to a backend, and the values are sample data.
   The Wavefront kit runs the fields, tabs, dropdowns and image viewer.
   script.js runs what stays in the page: slider and box pairs, size presets,
-  aspect ratio, seed buttons, image inputs, the divider between the panes, and
-  the image viewer's seed and download buttons. Generate, Interrogate, Unload
-  and the refresh buttons do nothing yet.
+  aspect ratio, seed buttons, image inputs, the divider between the panes, the
+  image viewer's seed and download buttons, and the LoRA and checkpoint grids.
+  Generate, Interrogate, Unload and the refresh buttons do nothing yet.
+
+  In the grids, data-folder is the file's folder below the models folder and
+  data-base is the base model it is for. Leave data-base empty if that is not
+  known. A card with no preview holds an icon where the image would be.
 
   Icons need the page to be served over http (see the kit's USAGE.md):
   run "python -m http.server" in the repository root, then open /website/.
@@ -44,6 +48,8 @@
     <button class="tab" type="button" role="tab" id="tab-img" aria-controls="panel-img" aria-selected="false">img2img</button>
     <button class="tab" type="button" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false">PNG Info</button>
     <button class="tab" type="button" role="tab" id="tab-tagger" aria-controls="panel-tagger" aria-selected="false">Tagger</button>
+    <button class="tab" type="button" role="tab" id="tab-loras" aria-controls="panel-loras" aria-selected="false">LoRAs</button>
+    <button class="tab" type="button" role="tab" id="tab-checkpoints" aria-controls="panel-checkpoints" aria-selected="false">Checkpoints</button>
     <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Models</button>
   </div>
 
@@ -443,6 +449,136 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
     </section>
   </div>
 
+  <!-- ============================================================= LoRAs -->
+  <div class="tab-panel library" id="panel-loras" role="tabpanel" aria-labelledby="tab-loras" data-library="loras" data-noun="LoRA" hidden>
+    <div class="library-bar">
+      <div class="search">
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search"/></svg>
+        <input type="search" placeholder="Search LoRAs" aria-label="Search LoRAs" autocomplete="off" spellcheck="false" data-library-search>
+      </div>
+      <label class="switch library-works"><input type="checkbox" role="switch" data-library-works><span class="switch-track"><span class="switch-thumb"></span></span><span class="text-truncate">Works with <span data-checkpoint-name></span></span></label>
+      <label class="switch"><input type="checkbox" role="switch" data-library-show-folders><span class="switch-track"><span class="switch-thumb"></span></span><span>Folders</span></label>
+    </div>
+    <p class="library-status text-body-2 text-muted" role="status"></p>
+    <div class="library-body">
+      <nav class="library-folders" aria-label="LoRA folders" hidden></nav>
+      <div class="library-grid">
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/add_detail_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">add_detail_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles/print" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/blueprint_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">blueprint_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="lighting" data-base="SD 1.5">
+          <span class="library-preview"><img src="assets/previews/loras/dense_fog_v15.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">dense_fog_v15</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="" data-base="">
+          <span class="library-preview"><svg class="icon icon-lg" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#image"/></svg><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">film_grain</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="lighting" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/golden_hour_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">golden_hour_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="objects" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/hot_air_balloon_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">hot_air_balloon_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/ink_wash_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">ink_wash_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles/print" data-base="Flux">
+          <span class="library-preview"><img src="assets/previews/loras/linocut_flux.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">linocut_flux</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="lighting" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/moonlit_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">moonlit_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/paper_cutout_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">paper_cutout_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="objects" data-base="SD 1.5">
+          <span class="library-preview"><img src="assets/previews/loras/paper_lanterns_v15.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">paper_lanterns_v15</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles/retro" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/pixel_art_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">pixel_art_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles/print" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/risograph_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">risograph_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="objects" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/loras/sailboats_xl.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">sailboats_xl</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="styles" data-base="SD 1.5">
+          <span class="library-preview"><img src="assets/previews/loras/stained_glass_v15.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">stained_glass_v15</span>
+        </button>
+      </div>
+      <div class="empty-state library-empty" hidden>
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search_off"/></svg>
+        <p class="text-heading-3">No LoRAs match</p>
+        <button class="button button-text" type="button" data-library-clear>Clear search and filters</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================= Checkpoints -->
+  <div class="tab-panel library" id="panel-checkpoints" role="tabpanel" aria-labelledby="tab-checkpoints" data-library="checkpoints" data-noun="checkpoint" hidden>
+    <div class="library-bar">
+      <div class="search">
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search"/></svg>
+        <input type="search" placeholder="Search checkpoints" aria-label="Search checkpoints" autocomplete="off" spellcheck="false" data-library-search>
+      </div>
+      <label class="switch library-works"><input type="checkbox" role="switch" data-library-works><span class="switch-track"><span class="switch-thumb"></span></span><span class="text-truncate">Same base model as <span data-checkpoint-name></span></span></label>
+      <label class="switch"><input type="checkbox" role="switch" data-library-show-folders><span class="switch-track"><span class="switch-thumb"></span></span><span>Folders</span></label>
+    </div>
+    <p class="library-status text-body-2 text-muted" role="status"></p>
+    <div class="library-body">
+      <nav class="library-folders" aria-label="checkpoint folders" hidden></nav>
+      <div class="library-grid">
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="flux" data-base="Flux">
+          <span class="library-preview"><img src="assets/previews/checkpoints/flux1-dev.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">flux1-dev</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="flux" data-base="Flux">
+          <span class="library-preview"><img src="assets/previews/checkpoints/flux1-schnell.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">flux1-schnell</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="sdxl" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/checkpoints/sd_xl_base_1.0.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">sd_xl_base_1.0</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="sdxl/turbo" data-base="SDXL">
+          <span class="library-preview"><img src="assets/previews/checkpoints/sd_xl_turbo_1.0.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">sd_xl_turbo_1.0</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="sd15" data-base="SD 1.5">
+          <span class="library-preview"><img src="assets/previews/checkpoints/v1-5-pruned.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">v1-5-pruned</span>
+        </button>
+        <button class="card card-interactive library-card" type="button" aria-pressed="false" data-folder="sd15" data-base="SD 1.5">
+          <span class="library-preview"><img src="assets/previews/checkpoints/v1-5-pruned-emaonly.svg" width="768" height="1024" alt="" loading="lazy"><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></span>
+          <span class="library-title">v1-5-pruned-emaonly</span>
+        </button>
+      </div>
+      <div class="empty-state library-empty" hidden>
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search_off"/></svg>
+        <p class="text-heading-3">No checkpoints match</p>
+        <button class="button button-text" type="button" data-library-clear>Clear search and filters</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============================================================= Models -->
   <div class="tab-panel models" id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
     <section class="card models-card" aria-label="Models">
@@ -450,11 +586,15 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
         <label class="field-label" for="checkpoint-input">Checkpoint</label>
         <div class="combobox" id="checkpoint" data-combobox>
           <input class="input" id="checkpoint-input" type="text">
+          <input type="hidden" data-combobox-value>
           <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
           <div class="combobox-popup">
             <ul class="listbox">
+              <li class="listbox-option" data-value="flux1-dev"><span class="listbox-option-title">flux1-dev</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              <li class="listbox-option" data-value="flux1-schnell"><span class="listbox-option-title">flux1-schnell</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
               <li class="listbox-option" data-value="sd_xl_base_1.0" aria-selected="true"><span class="listbox-option-title">sd_xl_base_1.0</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
               <li class="listbox-option" data-value="sd_xl_turbo_1.0"><span class="listbox-option-title">sd_xl_turbo_1.0</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              <li class="listbox-option" data-value="v1-5-pruned"><span class="listbox-option-title">v1-5-pruned</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
               <li class="listbox-option" data-value="v1-5-pruned-emaonly"><span class="listbox-option-title">v1-5-pruned-emaonly</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
             </ul>
             <p class="listbox-empty" hidden>No checkpoints match that</p>

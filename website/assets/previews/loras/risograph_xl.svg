@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 1024" width="768" height="1024">
+  <defs><pattern id="d" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="7" cy="7" r="4.200" fill="#f0566a"/></pattern><pattern id="e" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(60)"><circle cx="6" cy="6" r="3.400" fill="#2b5fa8"/></pattern></defs>
+  <rect x="0" y="0" width="768" height="1024" fill="#f4ecd9"/>
+  <rect x="0" y="300" width="768" height="350" fill="url(#d)" style="mix-blend-mode:multiply"/>
+  <circle cx="560" cy="400" r="130" fill="#f0566a" style="mix-blend-mode:multiply"/>
+  <path d="M0 650L0 581C48 581 48 567 96 567C144 567 144 520 192 520C240 520 240 579 288 579C336 579 336 574 384 574C432 574 432 564 480 564C528 564 528 616 576 616C624 616 624 573 672 573C720 573 720 558 768 558V650z" fill="url(#e)" style="mix-blend-mode:multiply"/>
+  <rect x="0" y="645" width="768" height="379" fill="url(#e)" style="mix-blend-mode:multiply"/>
+  <rect x="0" y="760" width="768" height="264" fill="url(#d)" style="mix-blend-mode:multiply"/>
+  <path d="M0 1024V842L96 800L190 792L262 752L392 742L520 752L586 800L640 872L720 930L768 1024z" fill="#2b5fa8" style="mix-blend-mode:multiply"/>
+  <path d="M392 742L520 752L586 800L560 862L610 940L560 1024H430L452 900L410 820z" fill="#f0566a" style="mix-blend-mode:multiply" transform="translate(8 5)"/>
+  <path d="M262 752L286 340H394L418 752z" fill="#f4ecd9"/>
+  <g transform="translate(7 5)" style="mix-blend-mode:multiply">
+  <path d="M279 460L283 392H397L401 460z" fill="#f0566a"/>
+  <path d="M270 614L275 530H405L410 614z" fill="#f0566a"/>
+  <path d="M262 752L265 690H415L418 752z" fill="#f0566a"/>
+  </g>
+  <g style="mix-blend-mode:multiply">
+  <path d="M358 340H394L418 752H372z" fill="url(#e)"/>
+  <rect x="268" y="322" width="144" height="20" fill="#2b5fa8"/>
+  <rect x="300" y="246" width="80" height="76" fill="none" stroke="#2b5fa8" stroke-width="8"/>
+  <path d="M284 248L340 190L396 248z" fill="#2b5fa8"/>
+  <rect x="330" y="560" width="20" height="30" fill="#2b5fa8"/>
+  </g>
+</svg>
