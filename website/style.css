@@ -10,7 +10,13 @@
   --split: 58%;
   --controls-min: 360px;
   --output-min: 280px;
+  /* The same for the folder lists. Each tab keeps its own width, and
+     --folders-rest-min is for what is beside the list. */
+  --folders: 240px;
+  --folders-min: 160px;
+  --folders-rest-min: 360px;
 }
+#panel-wildcards { --folders: 300px; }
 
 /* --- Tabs ----------------------------------------------------------------- */
 .app:focus { outline: none; }
@@ -208,7 +214,7 @@
 .generator-gallery > .gallery-item::after { content: none; }
 .viewer-seed { color: inherit; font-variant-numeric: tabular-nums; }
 /* Only the wide layout has two panes to divide. */
-.workspace-divider { display: none; }
+.pane-divider { display: none; }
 /* script.js sets the ratio to that of the images. */
 .generator-gallery > .gallery-item { aspect-ratio: var(--ratio, 1); }
 .generator-gallery > .generator-preview { cursor: default; }
@@ -239,15 +245,14 @@
   .models { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   /* The search stays put while the folders and the grid scroll. */
   .library { flex: 1 1 auto; min-height: 0; padding-bottom: 0; }
-  .library-body { flex: 1 1 auto; flex-direction: row; gap: var(--space-5); min-height: 0; }
-  .library-folders { flex: 0 0 240px; }
+  .library-body { flex: 1 1 auto; flex-direction: row; gap: 0; min-height: 0; }
+  .library-folders { flex: 0 0 clamp(var(--folders-min), var(--folders), 100% - var(--space-5) - var(--folders-rest-min)); }
   .library-grid, .library-empty { flex: 1 1 0; min-width: 0; }
   .library-grid { --library-card: 184px; }
   /* The margin and padding cancel out. They leave room for the focus ring,
      which a scroller would cut off. */
   .library-folders,
   .library-grid { overflow-y: auto; overscroll-behavior: contain; margin: -4px -4px 0; padding: 4px 4px var(--size-gutter); }
-  #panel-wildcards .library-folders { flex-basis: 300px; }
   .wildcard-blank,
   .wildcard-editor { flex: 1 1 0; min-width: 0; }
   .wildcard-editor { margin-bottom: var(--size-gutter); }
@@ -255,7 +260,7 @@
   .workspace-output { grid-area: 1 / 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
   /* Fills the gap between the panes, so there is plenty to grab. */
-  .workspace-divider {
+  .pane-divider {
     grid-area: 1 / 2;
     display: flex;
     align-items: center;
@@ -263,7 +268,7 @@
     cursor: col-resize;
     touch-action: none;
   }
-  .workspace-divider::before {
+  .pane-divider::before {
     content: '';
     width: 4px;
     height: 48px;
@@ -272,10 +277,14 @@
     transition: background-color var(--duration-fast) var(--ease-standard),
                 height var(--duration-fast) var(--ease-standard);
   }
-  .workspace-divider:hover::before,
-  .workspace-divider:focus-visible::before,
-  .workspace-divider.is-dragging::before { height: 96px; background: var(--color-primary); }
-  .workspace-divider:focus { outline: none; }
+  .pane-divider:hover::before,
+  .pane-divider:focus-visible::before,
+  .pane-divider.is-dragging::before { height: 96px; background: var(--color-primary); }
+  .pane-divider:focus { outline: none; }
+  /* The margin leaves out what the list and the grid have for focus rings, so
+     the list's scrollbar can still be grabbed. */
+  .library-body > .pane-divider { flex: none; width: calc(var(--space-5) - 8px); margin-inline: 4px; }
+  .library-folders[hidden] ~ .pane-divider { display: none; }
   /* Keeps the cursor while a drag runs ahead of the divider. */
   .is-resizing, .is-resizing * { cursor: col-resize !important; user-select: none; }
   .workspace-fields,

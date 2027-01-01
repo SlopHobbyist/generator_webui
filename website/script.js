@@ -209,112 +209,158 @@
     }
   });
 
-  /* --- The divider between the panes ----------------------------------------- */
-  /* One position for every tab, as a share of the window, so it holds when the
-     window changes size. Double-click puts it back. */
+  /* --- The dividers between panes --------------------------------------------- */
+  /* Each size is a custom property that the stylesheet reads, and is remembered.
+     Double-click puts it back. */
   (function () {
-    var STORE = 'generator-split';
-    var KEY_STEP = 2;
     var root = document.documentElement;
-    var dividers = [];
+    var main = document.getElementById('main');
 
-    /* What the stylesheet lets the controls' share be, for this window. */
-    function limits() {
-      var style = getComputedStyle(root);
-      /* Measured on <main>, which every workspace fills, since the model
-         tabs show no workspace. */
-      var box = getComputedStyle(document.querySelector('.workspace'));
-      var width = document.getElementById('main').clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
-      var gap = parseFloat(style.getPropertyValue('--space-5'));
-      return {
-        width: width,
-        min: parseFloat(style.getPropertyValue('--controls-min')) / width * 100,
-        max: (width - gap - parseFloat(style.getPropertyValue('--output-min'))) / width * 100
+    function token(name) { return parseFloat(getComputedStyle(root).getPropertyValue(name)); }
+
+    /* The room inside a tab's padding. Measured on <main>, which every tab
+       fills, since a tab that is not open has no width. */
+    function roomIn(tab) {
+      var box = getComputedStyle(tab);
+      return main.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+    }
+
+    /* A size that can be dragged:
+         holder, name   the element with the custom property, and its name
+         unit, step     its unit, and how far an arrow key goes
+         store          where it is remembered
+         limits         returns what the stylesheet lets it be, for this window,
+                        and how many pixels one unit is
+       Returns a function that puts a divider for it before an element. */
+    function resizable(size) {
+      var dividers = [];
+
+      function current(limit) {
+        var value = parseFloat(getComputedStyle(size.holder).getPropertyValue(size.name));
+        return Math.min(limit.max, Math.max(limit.min, value));
+      }
+
+      function announce() {
+        var limit = size.limits();
+        dividers.forEach(function (divider) {
+          divider.setAttribute('aria-valuemin', Math.round(limit.min));
+          divider.setAttribute('aria-valuemax', Math.round(limit.max));
+          divider.setAttribute('aria-valuenow', Math.round(current(limit)));
+        });
+      }
+
+      function move(value) {
+        var limit = size.limits();
+        size.holder.style.setProperty(size.name, Math.min(limit.max, Math.max(limit.min, value)).toFixed(2) + size.unit);
+        announce();
+      }
+
+      function save() {
+        try { localStorage.setItem(size.store, parseFloat(size.holder.style.getPropertyValue(size.name))); } catch (e) {}
+      }
+
+      function reset() {
+        size.holder.style.removeProperty(size.name);
+        try { localStorage.removeItem(size.store); } catch (e) {}
+        announce();
+      }
+
+      window.addEventListener('resize', announce);
+
+      return function (next, label) {
+        var divider = document.createElement('div');
+        divider.className = 'pane-divider';
+        divider.tabIndex = 0;
+        divider.title = 'Drag to resize, double-click to reset';
+        divider.setAttribute('role', 'separator');
+        divider.setAttribute('aria-orientation', 'vertical');
+        divider.setAttribute('aria-label', label);
+        next.parentNode.insertBefore(divider, next);
+        dividers.push(divider);
+
+        var drag = null;
+
+        divider.addEventListener('pointerdown', function (event) {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          divider.focus({ preventScroll: true });
+          divider.setPointerCapture(event.pointerId);
+          drag = { x: event.clientX, from: current(size.limits()), moved: false };
+          divider.classList.add('is-dragging');
+          root.classList.add('is-resizing');
+        });
+        divider.addEventListener('pointermove', function (event) {
+          if (!drag || (!drag.moved && event.clientX === drag.x)) return;
+          drag.moved = true;
+          move(drag.from + (event.clientX - drag.x) / size.limits().pixels);
+        });
+        /* Fires however the drag ends: let go, canceled or interrupted. */
+        divider.addEventListener('lostpointercapture', function () {
+          if (drag && drag.moved) save();
+          drag = null;
+          divider.classList.remove('is-dragging');
+          root.classList.remove('is-resizing');
+        });
+        divider.addEventListener('dblclick', reset);
+        divider.addEventListener('keydown', function (event) {
+          var limit = size.limits();
+          var to = {
+            ArrowLeft: current(limit) - size.step,
+            ArrowRight: current(limit) + size.step,
+            Home: limit.min,
+            End: limit.max
+          }[event.key];
+          if (to === undefined) return;
+          event.preventDefault();
+          move(to);
+          save();
+        });
+        announce();
       };
     }
 
-    function current(limit) {
-      var split = parseFloat(getComputedStyle(root).getPropertyValue('--split'));
-      return Math.min(limit.max, Math.max(limit.min, split));
-    }
-
-    function announce() {
-      var limit = limits();
-      dividers.forEach(function (divider) {
-        divider.setAttribute('aria-valuemin', Math.round(limit.min));
-        divider.setAttribute('aria-valuemax', Math.round(limit.max));
-        divider.setAttribute('aria-valuenow', Math.round(current(limit)));
-      });
-    }
-
-    function move(split) {
-      var limit = limits();
-      root.style.setProperty('--split', Math.min(limit.max, Math.max(limit.min, split)).toFixed(2) + '%');
-      announce();
-    }
-
-    function save() {
-      try { localStorage.setItem(STORE, parseFloat(root.style.getPropertyValue('--split'))); } catch (e) {}
-    }
-
-    function reset() {
-      root.style.removeProperty('--split');
-      try { localStorage.removeItem(STORE); } catch (e) {}
-      announce();
-    }
-
-    each('.workspace', function (workspace) {
-      var divider = document.createElement('div');
-      divider.className = 'workspace-divider';
-      divider.tabIndex = 0;
-      divider.title = 'Drag to resize, double-click to reset';
-      divider.setAttribute('role', 'separator');
-      divider.setAttribute('aria-orientation', 'vertical');
-      divider.setAttribute('aria-label', 'Resize panes');
-      workspace.insertBefore(divider, workspace.querySelector('.workspace-output'));
-      dividers.push(divider);
-
-      var drag = null;
-
-      divider.addEventListener('pointerdown', function (event) {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        divider.focus({ preventScroll: true });
-        divider.setPointerCapture(event.pointerId);
-        drag = { x: event.clientX, split: current(limits()), moved: false };
-        divider.classList.add('is-dragging');
-        root.classList.add('is-resizing');
-      });
-      divider.addEventListener('pointermove', function (event) {
-        if (!drag || (!drag.moved && event.clientX === drag.x)) return;
-        drag.moved = true;
-        move(drag.split + (event.clientX - drag.x) / limits().width * 100);
-      });
-      /* Fires however the drag ends: let go, canceled or interrupted. */
-      divider.addEventListener('lostpointercapture', function () {
-        if (drag && drag.moved) save();
-        drag = null;
-        divider.classList.remove('is-dragging');
-        root.classList.remove('is-resizing');
-      });
-      divider.addEventListener('dblclick', reset);
-      divider.addEventListener('keydown', function (event) {
-        var limit = limits();
-        var to = {
-          ArrowLeft: current(limit) - KEY_STEP,
-          ArrowRight: current(limit) + KEY_STEP,
-          Home: limit.min,
-          End: limit.max
-        }[event.key];
-        if (to === undefined) return;
-        event.preventDefault();
-        move(to);
-        save();
-      });
+    /* Controls and output: one position for every tab, as a share of the
+       window, so it holds when the window changes size. */
+    var divideWorkspace = resizable({
+      holder: root,
+      name: '--split',
+      unit: '%',
+      step: 2,
+      store: 'generator-split',
+      limits: function () {
+        var width = roomIn(document.querySelector('.workspace'));
+        return {
+          min: token('--controls-min') / width * 100,
+          max: (width - token('--space-5') - token('--output-min')) / width * 100,
+          pixels: width / 100
+        };
+      }
     });
+    each('.workspace-output', function (output) { divideWorkspace(output, 'Resize panes'); });
 
-    window.addEventListener('resize', announce);
-    announce();
+    /* Folder lists: a width for each tab, since their names differ in length. */
+    each('.library', function (library) {
+      var store = 'generator-' + library.id.replace('panel-', '') + '-folders-width';
+      try {
+        var width = parseFloat(localStorage.getItem(store));
+        if (width) library.style.setProperty('--folders', width + 'px');
+      } catch (e) {}
+
+      resizable({
+        holder: library,
+        name: '--folders',
+        unit: 'px',
+        step: 16,
+        store: store,
+        limits: function () {
+          return {
+            min: token('--folders-min'),
+            max: roomIn(library) - token('--space-5') - token('--folders-rest-min'),
+            pixels: 1
+          };
+        }
+      })(library.querySelector('.library-folders').nextElementSibling, 'Resize folder list');
+    });
   })();
 
   /* --- Seed ----------------------------------------------------------------- */
