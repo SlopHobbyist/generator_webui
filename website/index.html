@@ -29,7 +29,8 @@
 
   The wildcards and the tags for completion are files of two Forge extensions,
   sd-dynamic-prompts and a1111-sd-webui-tagcomplete. files.js gets them from
-  backend/server.py, which reads them off the disk.
+  backend/server.py, which reads them off the disk. The Civitai tab goes through
+  that server too, which does the downloading.
 
   Run "python backend/server.py", then open http://localhost:8000/.
 -->
@@ -59,6 +60,7 @@
     <button class="tab" type="button" role="tab" id="tab-loras" aria-controls="panel-loras" aria-selected="false">LoRAs</button>
     <button class="tab" type="button" role="tab" id="tab-wildcards" aria-controls="panel-wildcards" aria-selected="false">Wildcards</button>
     <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Models</button>
+    <button class="tab" type="button" role="tab" id="tab-civitai" aria-controls="panel-civitai" aria-selected="false">Civitai</button>
   </div>
 
   <!-- ============================================================= txt2img -->
@@ -559,7 +561,81 @@
     </section>
   </div>
 
+  <!-- ============================================================= Civitai -->
+  <div class="tab-panel library" id="panel-civitai" role="tabpanel" aria-labelledby="tab-civitai" hidden>
+    <form class="library-bar">
+      <div class="search">
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search"/></svg>
+        <input type="search" placeholder="Search Civitai, or paste a link or hash" aria-label="Search Civitai" title="A word with a minus before it, such as -realistic, leaves models out" autocomplete="off" spellcheck="false" enterkeyhint="search" data-civitai-search>
+      </div>
+      <div class="civitai-filters">
+        <div class="segmented" role="group" aria-label="Type" data-civitai-kind>
+          <button class="button" type="button" value="loras" aria-pressed="true">LoRAs</button>
+          <button class="button" type="button" value="checkpoints" aria-pressed="false">Checkpoints</button>
+        </div>
+        <select class="select" aria-label="Base model" data-civitai-base><option value="">Any base model</option></select>
+        <select class="select" aria-label="Order" data-civitai-sort>
+          <option value="">Best match</option>
+          <option>Most Downloaded</option>
+          <option>Highest Rated</option>
+          <option>Newest</option>
+        </select>
+        <label class="switch"><input type="checkbox" role="switch" data-civitai-nsfw><span class="switch-track"><span class="switch-thumb"></span></span><span>NSFW</span></label>
+        <button class="button button-filled" type="submit">Search</button>
+      </div>
+    </form>
+    <section class="card civitai-downloads" aria-label="Downloads" hidden></section>
+    <p class="library-status text-body-2 text-muted" role="status"></p>
+    <div class="library-body">
+      <div class="library-grid" hidden></div>
+      <div class="empty-state library-empty" hidden>
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search_off"/></svg>
+        <p class="text-heading-3">Nothing found</p>
+      </div>
+    </div>
+  </div>
+
 </main>
+
+<!-- One model on Civitai. script.js fills it in. -->
+<dialog class="dialog dialog-lg" id="civitai-model" aria-labelledby="civitai-name">
+  <div class="dialog-header">
+    <h2 class="dialog-title" id="civitai-name"></h2>
+    <button class="button button-icon" type="button" aria-label="Close" title="Close" data-dialog-close><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#close"/></svg></button>
+  </div>
+  <div class="dialog-body civitai-model">
+    <div class="civitai-images"></div>
+    <p class="text-body-2" data-civitai-by></p>
+    <div class="civitai-choices">
+      <div class="field">
+        <label class="field-label" for="civitai-version">Version</label>
+        <select class="select" id="civitai-version" data-autofocus></select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="civitai-file">File</label>
+        <select class="select" id="civitai-file"></select>
+      </div>
+    </div>
+    <p class="text-body-2" data-civitai-early></p>
+    <div data-civitai-words>
+      <h3 class="text-subtitle">Trigger words</h3>
+      <p class="civitai-text"></p>
+    </div>
+    <div data-civitai-changes>
+      <h3 class="text-subtitle">About this version</h3>
+      <p class="civitai-text"></p>
+    </div>
+    <div data-civitai-about>
+      <h3 class="text-subtitle">About the model</h3>
+      <p class="civitai-text"></p>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <p class="civitai-problem text-body-2 text-danger" role="alert"></p>
+    <a class="button button-text" target="_blank" rel="noopener noreferrer" data-civitai-page>Open on Civitai</a>
+    <button class="button button-filled" type="button" data-civitai-download><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#download"/></svg> <span></span></button>
+  </div>
+</dialog>
 
 <!-- The kit's image viewer, written out so that the caption can be a button and
      the header can hold a download link. The kit fills in the rest. Each tab's

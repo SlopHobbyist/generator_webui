@@ -7,9 +7,11 @@ Simple webui for "automatic1111 sd-webui-forge-neo" and "lm studio". For local u
 ## Running
 
 1. Start sd-webui-forge-neo with `--api`, and with `--listen` to use this from other devices. Its port is set at the top of `website/forge.js`.
-2. Run `python backend/server.py` and open http://localhost:8000/. It needs Python 3.9 or later and nothing else. `--forge` takes the path of the Forge folder, and `--port` another port.
+2. Run `python backend/server.py` and open http://localhost:8000/. It needs Python 3.11 or later and nothing else. `--forge` takes the path of the Forge folder, and `--port` another port.
 
 Images are saved by Forge, in its own output folder.
+
+The Civitai tab downloads LoRAs and checkpoints to the `Lora` and `Stable-diffusion` folders below the one given with `--models`. This should be the folder that Forge gets with `--model-ref`. Downloads need an API key, which you get at https://civitai.com/user/account. Put it in a file named `civitai-key.txt` beside this one. Anyone who can open the page can start downloads with it, but the page never shows the key.
 
 ## License
 

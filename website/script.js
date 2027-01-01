@@ -340,6 +340,8 @@
 
     /* Folder lists: a width for each tab, since their names differ in length. */
     each('.library', function (library) {
+      var folders = library.querySelector('.library-folders');
+      if (!folders) return;
       var store = 'generator-' + library.id.replace('panel-', '') + '-folders-width';
       try {
         var width = parseFloat(localStorage.getItem(store));
@@ -359,7 +361,7 @@
             pixels: 1
           };
         }
-      })(library.querySelector('.library-folders').nextElementSibling, 'Resize folder list');
+      })(folders.nextElementSibling, 'Resize folder list');
     });
   })();
 
@@ -406,6 +408,8 @@
   /* Each grid's function for putting a new list in it, and the same for the
      tree of wildcards. */
   var fillLibrary = {};
+  /* Functions that have Forge look at its folders again, then fill the grid. */
+  var refreshLibrary = {};
   /* The names of all wildcards, for completion. */
   var wildcardNames = [];
   (function () {
@@ -1810,6 +1814,8 @@
       interrogators: loadInterrogators,
       wildcards: loadWildcards
     };
+    refreshLibrary.checkpoints = REFRESH.checkpoints;
+    refreshLibrary.loras = REFRESH.loras;
     each('[data-refresh]', function (button) {
       button.addEventListener('click', function () { busy(button, REFRESH[button.getAttribute('data-refresh')]); });
     });
@@ -1821,6 +1827,410 @@
         UI.toast('Models unloaded from VRAM');
       });
     });
+  })();
+
+  /* --- Civitai ----------------------------------------------------------------- */
+  (function () {
+    var panel = document.getElementById('panel-civitai');
+    var form = panel.querySelector('form');
+    var search = panel.querySelector('[data-civitai-search]');
+    var kinds = panel.querySelectorAll('[data-civitai-kind] .button');
+    var base = panel.querySelector('[data-civitai-base]');
+    var sort = panel.querySelector('[data-civitai-sort]');
+    var nsfw = panel.querySelector('[data-civitai-nsfw]');
+    var status = panel.querySelector('.library-status');
+    var grid = panel.querySelector('.library-grid');
+    var empty = panel.querySelector('.library-empty');
+    var list = panel.querySelector('.civitai-downloads');
+    var dialog = document.getElementById('civitai-model');
+    var versions = document.getElementById('civitai-version');
+    var files = document.getElementById('civitai-file');
+    var download = dialog.querySelector('[data-civitai-download]');
+    /* What went wrong. A toast would be dimmed behind the open dialog. */
+    var problem = dialog.querySelector('.civitai-problem');
+
+    var NOUNS = { loras: 'LoRA', checkpoints: 'checkpoint' };
+    var compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+    function size(bytes) {
+      return bytes < 1e9 ? Math.round(bytes / 1e6) + ' MB' : (bytes / 1e9).toFixed(2) + ' GB';
+    }
+
+    function element(tag, className, text) {
+      var made = document.createElement(tag);
+      made.className = className;
+      if (text) made.textContent = text;
+      return made;
+    }
+
+    function picture(url) {
+      var image = document.createElement('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.referrerPolicy = 'no-referrer';
+      image.src = url;
+      return image;
+    }
+
+    /* Descriptions are HTML that anyone can write, so only the text is used. */
+    function plainText(html) {
+      var page = new DOMParser().parseFromString(html.replace(/<br[^>]*>|<\/(p|li|h\d|pre|blockquote)>/gi, '$&\n'), 'text/html');
+      return page.body.textContent.replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
+    }
+
+    /* --- Searching --- */
+    /* What the results are for. "More" goes on with the same, whatever the
+       fields say by then. */
+    var wanted = null;
+    var found = [];
+    /* The newest request. Answers to older ones are dropped. */
+    var latest = 0;
+
+    function kind() {
+      return Array.prototype.filter.call(kinds, function (button) {
+        return button.getAttribute('aria-pressed') === 'true';
+      })[0].value;
+    }
+
+    function remember() {
+      try {
+        localStorage.setItem('generator-civitai', JSON.stringify({
+          kind: kind(), base: base.value, sort: sort.value, nsfw: nsfw.checked
+        }));
+      } catch (e) {}
+    }
+
+    function isHere(model) {
+      return model.versions.some(function (version) {
+        return version.files.some(function (file) { return file.here; });
+      });
+    }
+
+    /* The version a model opens with: the one asked for, or else the newest for
+       the base model that was picked. */
+    function firstVersion(model) {
+      function pick(test) { return model.versions.filter(test)[0]; }
+      return pick(function (version) { return version.id === wanted.version; }) ||
+        pick(function (version) { return version.base === wanted.base; }) || model.versions[0];
+    }
+
+    function makeCard(model) {
+      var version = firstVersion(model);
+      var card = element('button', 'card card-interactive library-card civitai-card');
+      card.type = 'button';
+      card.title = model.name;
+      var frame = element('span', 'library-preview');
+      frame.append(UI.icon('image', 'icon-lg'));
+      if (version.images[0]) frame.append(picture(version.images[0]));
+      var mark = UI.icon('check', 'icon-sm library-check');
+      mark.removeAttribute('aria-hidden');
+      mark.setAttribute('role', 'img');
+      mark.setAttribute('aria-label', 'In your library');
+      frame.append(mark);
+      var title = element('span', 'library-title', model.name);
+      title.append(element('span', 'civitai-note', version.base + ' · ' + compact.format(model.downloads) + ' downloads'));
+      card.append(frame, title);
+      card.addEventListener('click', function () { open(model); });
+      model.card = card;
+      showHere(model);
+      return card;
+    }
+
+    function showHere(model) { model.card.classList.toggle('is-here', isHere(model)); }
+
+    function makeMore(cursor) {
+      var more = element('button', 'button button-outlined civitai-more', 'Show more');
+      more.type = 'button';
+      more.addEventListener('click', function () {
+        busy(more, async function () {
+          var request = latest;
+          var got = await Civitai.search(Object.assign({}, wanted.fields, { cursor: cursor }));
+          if (request !== latest) return;
+          var focused = document.activeElement === more;
+          more.remove();
+          var first = add(got);
+          if (focused && first) first.focus();
+        });
+      });
+      return more;
+    }
+
+    /* Returns the first new card. */
+    function add(got) {
+      /* A model can come twice, if the order changed between two pages. */
+      var fresh = got.models.filter(function (model) {
+        return !found.some(function (other) { return other.id === model.id; });
+      });
+      found = found.concat(fresh);
+      var cards = fresh.map(makeCard);
+      grid.append.apply(grid, cards);
+      if (got.cursor) grid.append(makeMore(got.cursor));
+      grid.hidden = !grid.children.length;
+      empty.hidden = !grid.hidden;
+      status.textContent = found.length + (got.cursor ? '+ ' : ' ') +
+        (wanted.version ? 'model' : NOUNS[wanted.fields.kind]) + (found.length === 1 ? '' : 's');
+      return cards[0];
+    }
+
+    async function run() {
+      var request = ++latest;
+      var fields = { text: search.value, kind: kind(), base: base.value, sort: sort.value, nsfw: nsfw.checked };
+      remember();
+      status.textContent = 'Searching…';
+      try {
+        var got = await Civitai.search(fields);
+        if (request !== latest) return;
+        wanted = { fields: fields, base: fields.base, version: got.version };
+        found = [];
+        grid.textContent = '';
+        grid.scrollTop = 0;
+        add(got);
+      } catch (error) {
+        if (request !== latest) return;
+        status.textContent = 'The search failed';
+        fail(error);
+      }
+    }
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      run();
+    });
+    /* The kit's own handler has marked the button by then. */
+    each('.button', function (button) {
+      button.addEventListener('click', function () { setTimeout(run); });
+    }, panel.querySelector('[data-civitai-kind]'));
+    [base, sort, nsfw].forEach(function (field) { field.addEventListener('change', run); });
+
+    /* --- One model --- */
+    var opened = null;
+
+    function current() {
+      return opened.versions.filter(function (version) { return String(version.id) === versions.value; })[0];
+    }
+
+    function currentFile() {
+      return current().files.filter(function (file) { return String(file.id) === files.value; })[0];
+    }
+
+    function choice(value, label) {
+      var option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      return option;
+    }
+
+    /* A part of the dialog that is left out when there is nothing in it. */
+    function section(name, text) {
+      var part = dialog.querySelector('[data-civitai-' + name + ']');
+      (part.querySelector('.civitai-text') || part).textContent = text;
+      part.hidden = !text;
+    }
+
+    function showFile() {
+      var file = currentFile();
+      problem.textContent = '';
+      download.querySelector('span').textContent = 'Download · ' + size(file.size);
+    }
+
+    function showVersion() {
+      var version = current();
+      var images = dialog.querySelector('.civitai-images');
+      images.replaceChildren.apply(images, version.images.map(picture));
+      images.scrollLeft = 0;
+      images.hidden = !version.images.length;
+      files.replaceChildren.apply(files, version.files.map(function (file) {
+        return choice(file.id, file.name + ' · ' + size(file.size) + (file.here ? ' · in your library' : ''));
+      }));
+      section('by', [
+        opened.type, opened.creator && 'by ' + opened.creator, version.base, version.date,
+        compact.format(opened.downloads) + ' downloads'
+      ].filter(Boolean).join(' · '));
+      section('early', version.early ? 'Early access' + (version.earlyEnd ? ' until ' + version.earlyEnd : '') +
+        '. Until then, only those who paid for it on Civitai can download it.' : '');
+      section('words', version.words.join('\n'));
+      section('changes', plainText(version.about));
+      showFile();
+    }
+
+    function open(model) {
+      opened = model;
+      document.getElementById('civitai-name').textContent = model.name;
+      dialog.querySelector('[data-civitai-page]').href = model.url;
+      versions.replaceChildren.apply(versions, model.versions.map(function (version) {
+        return choice(version.id, version.name + ' · ' + version.base);
+      }));
+      versions.value = firstVersion(model).id;
+      section('about', plainText(model.about));
+      showVersion();
+      UI.openDialog(dialog);
+      dialog.querySelector('.dialog-body').scrollTop = 0;
+    }
+
+    versions.addEventListener('change', showVersion);
+    files.addEventListener('change', showFile);
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) UI.closeDialog(dialog); });
+    download.addEventListener('click', function () {
+      busy(download, async function () {
+        problem.textContent = '';
+        try {
+          await Civitai.download({
+            model: opened.id, version: current().id, file: currentFile().id, nsfw: nsfw.checked
+          });
+        } catch (error) {
+          problem.textContent = error.message;
+          return;
+        }
+        UI.closeDialog(dialog);
+        poll();
+      });
+    });
+
+    /* --- Downloads --- */
+    /* They go on in the server, whether or not this page is open. */
+    var rows = {};
+    var timer = null;
+    /* The newest request, as for the search. */
+    var asked = 0;
+
+    function isRunning(job) { return job.status === 'queued' || job.status === 'downloading'; }
+
+    function makeRow(id) {
+      var root = element('div', 'civitai-download');
+      var text = element('div', 'civitai-download-text');
+      var name = element('p', 'text-body-2 text-truncate');
+      var note = element('p', 'text-caption text-muted');
+      var bar = element('div', 'progress-linear');
+      var fill = element('div', 'progress-bar');
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      bar.append(fill);
+      text.append(name, note, bar);
+      var remove = element('button', 'button button-icon button-icon-sm');
+      remove.type = 'button';
+      remove.append(UI.icon('close', 'icon-sm'));
+      remove.addEventListener('click', function () {
+        Civitai.cancel(id).then(poll, fail);
+      });
+      root.append(text, remove);
+      return { root: root, name: name, note: note, bar: bar, fill: fill, remove: remove, samples: [], status: '' };
+    }
+
+    /* Bytes each second, over the last few seconds. */
+    function speed(row, job) {
+      var now = Date.now();
+      row.samples.push({ at: now, received: job.received });
+      while (now - row.samples[0].at > 6000) row.samples.shift();
+      var past = now - row.samples[0].at;
+      return past ? Math.max(0, job.received - row.samples[0].received) * 1000 / past : 0;
+    }
+
+    function fillRow(row, job) {
+      var percent = job.total ? Math.floor(job.received / job.total * 100) : 0;
+      var rate = job.status === 'downloading' ? speed(row, job) : 0;
+      row.name.textContent = job.name + ' · ' + job.version;
+      row.note.textContent = {
+        queued: 'Waiting for the one before it',
+        downloading: percent + '% · ' + size(job.received) + ' of ' + size(job.total) +
+          (rate ? ' · ' + (rate / 1e6).toFixed(1) + ' MB/s' : ''),
+        done: 'Saved to ' + job.saved,
+        failed: 'Failed. ' + job.error
+      }[job.status];
+      row.note.classList.toggle('text-danger', job.status === 'failed');
+      row.bar.hidden = !isRunning(job);
+      row.bar.setAttribute('aria-label', 'Download of ' + job.name);
+      row.bar.setAttribute('aria-valuenow', percent);
+      row.fill.style.width = percent + '%';
+      var label = (isRunning(job) ? 'Cancel ' : 'Remove from list: ') + job.name;
+      row.remove.setAttribute('aria-label', label);
+      row.remove.title = isRunning(job) ? 'Cancel' : 'Remove from list';
+    }
+
+    /* Puts a finished file where it can be used. */
+    async function finished(job) {
+      UI.toast(job.name + ' is downloaded');
+      found.forEach(function (model) {
+        model.versions.forEach(function (version) {
+          version.files.forEach(function (file) { if (file.id === job.file) file.here = true; });
+        });
+        showHere(model);
+      });
+      try {
+        await refreshLibrary[job.kind]();
+      } catch (error) {
+        /* Forge reads its folders when it starts. */
+        if (!error.offline) fail(error);
+      }
+    }
+
+    function show(jobs) {
+      var old = rows;
+      rows = {};
+      jobs.forEach(function (job) {
+        var row = rows[job.id] = old[job.id] || makeRow(job.id);
+        fillRow(row, job);
+        /* Those that ended before the page opened are no news. */
+        if (row.status && row.status !== job.status) {
+          if (job.status === 'done') finished(job);
+          if (job.status === 'failed') fail(new Error(job.name + ': ' + job.error));
+        }
+        row.status = job.status;
+      });
+      /* Newest first. Rows that stay are not moved, so they keep the focus. */
+      Object.keys(old).forEach(function (id) { if (!rows[id]) old[id].root.remove(); });
+      jobs.forEach(function (job) { if (!rows[job.id].root.parentNode) list.prepend(rows[job.id].root); });
+      list.hidden = !jobs.length;
+    }
+
+    async function poll() {
+      clearTimeout(timer);
+      var request = ++asked;
+      var wait = 5000;
+      try {
+        var jobs = (await Civitai.downloads()).downloads;
+        if (request !== asked) return;
+        show(jobs);
+        wait = jobs.some(isRunning) ? 1000 : 0;
+      } catch (error) {
+        /* Tried again only if there is something to follow. */
+        if (request !== asked) return;
+        if (!Object.keys(rows).some(function (id) { return isRunning(rows[id]); })) wait = 0;
+      }
+      if (wait) timer = setTimeout(poll, wait);
+    }
+    poll();
+
+    /* --- Starting --- */
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem('generator-civitai')) || {}; } catch (e) {}
+    each('.button', function (button) {
+      if (saved.kind in NOUNS) button.setAttribute('aria-pressed', String(button.value === saved.kind));
+    }, panel.querySelector('[data-civitai-kind]'));
+    sort.value = saved.sort || '';
+    if (sort.selectedIndex < 0) sort.value = '';
+    nsfw.checked = saved.nsfw === true;
+
+    async function start() {
+      try {
+        (await Civitai.bases()).bases.forEach(function (name) { base.append(choice(name, name)); });
+        base.value = saved.base || '';
+        if (base.selectedIndex < 0) base.value = '';
+      } catch (error) {
+        /* The search that follows says what is wrong. */
+      }
+      await run();
+    }
+
+    /* Nothing is asked of Civitai until the tab is opened. */
+    var started = false;
+    new MutationObserver(function () {
+      if (panel.hidden) return;
+      poll();
+      if (started) return;
+      started = true;
+      start();
+    }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   })();
 
   /* --- Image inputs --------------------------------------------------------- */

@@ -108,3 +108,6 @@ htmlcov/
 
 .playwright-mcp/
 lighthouse/
+
+# The Civitai API key
+civitai-key.txt

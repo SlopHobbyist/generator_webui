@@ -3,6 +3,8 @@
 - the wildcards of sd-dynamic-prompts, to read and to save
 - the tag lists of a1111-sd-webui-tagcomplete, to read
 
+It also searches Civitai and downloads from there, which is in civitai.py.
+
 Run "python backend/server.py", then open http://localhost:8000/. It needs
 nothing but Python. Like Forge with --listen, it is open to the whole network
 and asks for no password.
@@ -21,7 +23,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from civitai import Civitai, bases
+from errors import ApiError
+
 FORGE = Path(r"C:\sd-webui-forge-neo")
+# What webui-user.bat passes to Forge as --model-ref. Downloads go in the Lora and
+# Stable-diffusion folders below it.
+MODELS = Path(r"C:\sd-webui-forge-neo\models")
 PORT = 8000
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,11 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVED = [ROOT / "website", ROOT / "vendored"]
 MAX_BODY = 50 * 1024 * 1024
 
-
-class ApiError(Exception):
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
+civitai = Civitai(MODELS, ROOT / "civitai-key.txt")
 
 
 def forge_options():
@@ -254,11 +258,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json({"error": error.strerror or str(error)}, 500)
 
     def route(self):
+        """The path, and a function that gets a parameter."""
         url = urlsplit(self.path)
-        return url.path, parse_qs(url.query).get("path", [""])[0]
+        query = parse_qs(url.query)
+        return url.path, lambda name: query.get(name, [""])[0]
 
     def do_GET(self):
-        route, path = self.route()
+        route, get = self.route()
         if route == "/":
             self.send_response(HTTPStatus.FOUND)
             self.send_header("Location", "/website/")
@@ -267,9 +273,16 @@ class Handler(SimpleHTTPRequestHandler):
         elif route == "/api/wildcards":
             self.answer(lambda: self.send_json({"files": list_wildcards(), "structured": list_structured_wildcards()}))
         elif route == "/api/wildcard":
-            self.answer(lambda: self.send_json(read_wildcard(path)))
+            self.answer(lambda: self.send_json(read_wildcard(get("path"))))
         elif route == "/api/tags":
             self.answer(lambda: self.send_data(tags(), headers={"Content-Encoding": "gzip"}))
+        elif route == "/api/civitai/search":
+            self.answer(lambda: self.send_json(civitai.search(
+                get("text"), get("kind"), get("base"), get("sort"), get("nsfw") == "true", get("cursor"))))
+        elif route == "/api/civitai/bases":
+            self.answer(lambda: self.send_json({"bases": bases()}))
+        elif route == "/api/civitai/downloads":
+            self.answer(lambda: self.send_json({"downloads": civitai.downloads()}))
         elif self.is_served():
             super().do_GET()
         else:
@@ -281,24 +294,50 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def do_PUT(self):
+    def body(self):
+        """The JSON that came with a request to change something. None if it is
+        turned down, which has then been answered."""
         # After a request that is turned down, its body is still unread.
         self.close_connection = True
-        route, path = self.route()
-        if route != "/api/wildcard":
-            return self.send_error(404)
         # A page on some other site must not be able to change files here.
         if urlsplit(self.headers.get("Origin", "")).netloc != self.headers.get("Host"):
-            return self.send_json({"error": "Only this page can save wildcards"}, 403)
+            return self.send_json({"error": "Only this page can do that"}, 403)
         length = self.headers.get("Content-Length", "")
         if not length.isdigit() or int(length) > MAX_BODY:
             return self.send_json({"error": "That is too much text"}, 413)
         try:
             body = json.loads(self.rfile.read(int(length)))
-            text, version = body["text"], body["version"]
-        except (ValueError, KeyError, TypeError):
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
             return self.send_json({"error": "The request makes no sense"}, 400)
-        self.answer(lambda: self.send_json(save_wildcard(path, text, version)))
+        return body
+
+    def do_PUT(self):
+        route, get = self.route()
+        if route != "/api/wildcard":
+            self.close_connection = True
+            return self.send_error(404)
+        body = self.body()
+        if body is None:
+            return
+        if "text" not in body or "version" not in body:
+            return self.send_json({"error": "The request makes no sense"}, 400)
+        self.answer(lambda: self.send_json(save_wildcard(get("path"), body["text"], body["version"])))
+
+    def do_POST(self):
+        route, _ = self.route()
+        if route not in ("/api/civitai/download", "/api/civitai/cancel"):
+            self.close_connection = True
+            return self.send_error(404)
+        body = self.body()
+        if body is None:
+            return
+        if route == "/api/civitai/download":
+            self.answer(lambda: self.send_json(civitai.download(
+                body.get("model"), body.get("version"), body.get("file"), body.get("nsfw") is True)))
+        else:
+            self.answer(lambda: self.send_json(civitai.cancel(body.get("id"))))
 
     def is_served(self):
         file = Path(self.translate_path(self.path)).resolve()
@@ -328,8 +367,10 @@ def main():
     parser = argparse.ArgumentParser(description="Serves Generator WebUI.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--forge", type=Path, default=FORGE, help="the folder of sd-webui-forge-neo")
+    parser.add_argument("--models", type=Path, default=MODELS, help="the folder that Forge has its models in")
     options = parser.parse_args()
     FORGE = options.forge
+    civitai.models = options.models
     try:
         server = Server(("::", options.port), Handler)
     except OSError:
@@ -338,7 +379,7 @@ def main():
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        pass
+        civitai.stop()
 
 
 if __name__ == "__main__":

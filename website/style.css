@@ -147,6 +147,40 @@
 .wildcard-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .wildcard-text { height: 60dvh; resize: none; font-family: var(--font-mono); }
 
+/* --- Civitai -------------------------------------------------------------- */
+.civitai-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* The same fills as the search field beside them. */
+.civitai-filters > .select { width: auto; max-width: 100%; background-color: var(--step-3); }
+.civitai-filters > .select:hover,
+.civitai-filters > .select:focus { background-color: var(--step-4); }
+.civitai-card.is-here .library-check { display: block; }
+.civitai-note {
+  display: block;
+  color: var(--color-on-surface-muted);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+.civitai-more { grid-column: 1 / -1; justify-self: center; }
+
+.civitai-downloads { flex: none; gap: var(--space-3); max-height: 216px; padding: var(--space-3) var(--space-4); overflow-y: auto; }
+.civitai-downloads[hidden],
+.civitai-download .progress-linear[hidden] { display: none; }
+.civitai-download { display: flex; align-items: center; gap: var(--space-3); }
+.civitai-download-text { flex: 1 1 auto; min-width: 0; }
+.civitai-download .progress-linear { margin-top: var(--space-1); }
+.civitai-download .text-caption { overflow-wrap: anywhere; }
+
+.civitai-problem { flex: 1 1 auto; min-width: 0; padding-inline: var(--space-3); overflow-wrap: anywhere; }
+.civitai-problem ~ .button { flex: none; }
+.civitai-model { display: flex; flex-direction: column; gap: var(--space-4); }
+.civitai-model > [hidden] { display: none; }
+.civitai-images { display: flex; flex: none; gap: var(--space-2); overflow-x: auto; }
+.civitai-images > img { flex: none; height: 260px; max-width: 100%; border-radius: var(--radius-sm); }
+.civitai-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-4); }
+.civitai-choices > .field { min-width: 0; }
+.civitai-choices .select { text-overflow: ellipsis; }
+.civitai-text { margin-top: var(--space-1); white-space: pre-line; overflow-wrap: anywhere; font-size: var(--type-body-2-size); }
+
 /* --- Fields --------------------------------------------------------------- */
 .generator-negative { min-height: 72px; }
 /* Inline, as it is by default, it would leave a gap below itself. */
