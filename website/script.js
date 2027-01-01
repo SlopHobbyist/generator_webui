@@ -1,6 +1,6 @@
 /* Page behavior. It loads after the Wavefront script, which has already turned
-   each number input into a stepper by the time this runs, and after forge.js,
-   which talks to the backend. */
+   each number input into a stepper by the time this runs, and after forge.js
+   and files.js, which talk to the two servers. */
 (function () {
   'use strict';
 
@@ -357,8 +357,11 @@
   }
 
   /* --- LoRA and checkpoint grids, and wildcards ------------------------------- */
-  /* Each grid's function for putting a new list in it. */
+  /* Each grid's function for putting a new list in it, and the same for the
+     tree of wildcards. */
   var fillLibrary = {};
+  /* The names of all wildcards, for completion. */
+  var wildcardNames = [];
   (function () {
     var refreshers = [];
 
@@ -427,7 +430,7 @@
       }),
       /* A line of the file takes the tag's place, so it is set off by commas
          as any other part of the prompt is. */
-      wildcards: promptKind(/(?:\s*,)?\s*__(\S+?)__/g, /^[\s,]+/, function (text, name) {
+      wildcards: promptKind(/(?:\s*,)?\s*__([^\n,(){}$#]+?)__/g, /^[\s,]+/, function (text, name) {
         return text + (!text ? '' : /,$/.test(text) ? ' ' : ', ') + '__' + name + '__';
       })
     };
@@ -696,17 +699,14 @@
       var toggle = root.querySelector('[data-wildcard-toggle]');
       var save = root.querySelector('[data-wildcard-save]');
       var area = root.querySelector('.wildcard-text');
+      /* "text" is what the editor holds. It is kept for each file, so opening
+         another file loses nothing that is not saved yet. A file is read when it
+         is opened, and "version" is what was read. */
       var files = [];
       var folders = [];
       var current = null;
       var searching = false;
-
-      /* "text" is what the editor holds. It is kept for each file, so opening
-         another file loses nothing that is not saved yet. */
-      each('[data-wildcard]', function (source) {
-        var path = source.getAttribute('data-wildcard');
-        files.push({ path: path, name: path.split('/').pop(), saved: source.textContent, text: source.textContent });
-      }, root);
+      var tree = null;
 
       function changed(file) { return file.text !== file.saved; }
 
@@ -749,7 +749,7 @@
         return item;
       }
 
-      function folderRow(name, level) {
+      function folderRow(name, level, path) {
         var item = document.createElement('li');
         var details = document.createElement('details');
         details.className = 'tree-item';
@@ -760,17 +760,17 @@
         count.className = 'text-caption text-muted';
         summary.appendChild(count);
         details.appendChild(summary);
-        details.appendChild(build(level));
+        details.appendChild(build(level, path));
         item.appendChild(details);
-        folders.push({ item: item, details: details, count: count, files: level.all });
+        folders.push({ path: path, item: item, details: details, count: count, files: level.all });
         return item;
       }
 
       /* Folders first, then files, each in order of name. */
-      function build(level) {
+      function build(level, parent) {
         var list = document.createElement('ul');
         Object.keys(level.folders).sort().forEach(function (name) {
-          list.appendChild(folderRow(name, level.folders[name]));
+          list.appendChild(folderRow(name, level.folders[name], parent + name + '/'));
         });
         level.files.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) {
           list.appendChild(fileRow(file));
@@ -778,7 +778,7 @@
         return list;
       }
 
-      (function () {
+      function buildTree() {
         function newLevel() { return { folders: {}, files: [], all: [] }; }
         var top = newLevel();
         files.forEach(function (file) {
@@ -789,10 +789,36 @@
           });
           level.files.push(file);
         });
-        var tree = build(top);
+        var open = folders.filter(function (folder) { return folder.details.open; })
+          .map(function (folder) { return folder.path; });
+        folders = [];
+        if (tree) tree.remove();
+        tree = build(top, '');
         tree.className = 'tree';
         nav.insertBefore(tree, none);
-      })();
+        folders.forEach(function (folder) { folder.details.open = open.indexOf(folder.path) > -1; });
+      }
+
+      fillLibrary.wildcards = function (paths) {
+        var old = {};
+        files.forEach(function (file) { old[file.path] = file; });
+        /* A file with unsaved changes stays, even if it is gone from the disk. */
+        files.filter(changed).forEach(function (file) {
+          if (paths.indexOf(file.path) < 0) paths.push(file.path);
+        });
+        files = paths.map(function (path) {
+          return old[path] || { path: path, name: path.split('/').pop(), saved: '', text: '', version: null };
+        });
+        buildTree();
+        if (current && files.indexOf(current) < 0) {
+          current = null;
+          editor.hidden = true;
+          blank.hidden = false;
+        }
+        if (searching) folders.forEach(function (folder) { folder.details.open = true; });
+        refresh();
+        if (current && !changed(current)) readCurrent();
+      };
 
       /* --- What shows --- */
       function show() {
@@ -831,7 +857,7 @@
         var count = lineCount(current.text);
         about.textContent = [
           current.path.split('/').slice(0, -1).join('/'),
-          count.toLocaleString() + (count === 1 ? ' line' : ' lines'),
+          current.version ? count.toLocaleString() + (count === 1 ? ' line' : ' lines') : 'not read yet',
           changed(current) ? 'unsaved changes' : ''
         ].filter(Boolean).join(' · ');
       }
@@ -842,23 +868,64 @@
           current = file;
           title.textContent = file.name + '.txt';
           area.value = file.text;
+          area.readOnly = !file.version;
           area.setSelectionRange(0, 0);
           area.scrollTop = area.scrollLeft = 0;
           blank.hidden = true;
           editor.hidden = false;
           show();
+          if (!changed(file)) readCurrent();
         }
         /* On a narrow screen the editor is below the tree. */
         editor.scrollIntoView({ block: 'nearest' });
       }
 
-      /* MOCKUP: this is where the file gets written. For now a saved file lasts
-         until the page is reloaded. */
-      function saveCurrent() {
-        if (!current || !changed(current)) return;
-        current.saved = current.text;
+      /* Gets the open file as it is on the disk now. */
+      async function readCurrent() {
+        var file = current;
+        try {
+          var got = await Files.read(file.path);
+          /* Typed in, or saved, while it was on its way. */
+          if (changed(file)) return;
+          var same = file.version && got.text === file.text;
+          file.saved = file.text = got.text;
+          file.version = got.version;
+          if (file !== current) return;
+          area.readOnly = false;
+          if (!same) {
+            area.value = file.text;
+            area.setSelectionRange(0, 0);
+          }
+          show();
+        } catch (error) {
+          fail(error);
+        }
+      }
+
+      async function saveFile(file, version) {
+        if (file.saving || !changed(file)) return;
+        file.saving = true;
+        var text = file.text;
+        try {
+          file.version = (await Files.save(file.path, text, version)).version;
+          file.saved = text;
+        } catch (error) {
+          if (error.conflict) {
+            UI.toast(error.message, {
+              variant: 'danger',
+              duration: 15000,
+              action: 'Save anyway',
+              onAction: function () { saveFile(file, null); }
+            });
+          } else {
+            fail(error);
+          }
+        }
+        file.saving = false;
         show();
       }
+
+      function saveCurrent() { if (current) saveFile(current, current.version); }
 
       area.addEventListener('input', function () {
         current.text = area.value;
@@ -899,21 +966,45 @@
      only. */
   (function () {
     var LIMIT = 50;
-    var tags = document.querySelector('[data-tags]').textContent.split('\n').filter(Boolean).map(function (tag) {
-      return { name: tag };
-    });
+    /* Most used first. They arrive a moment after the page. */
+    var tags = [];
+    /* Faces such as ^_^, which are not two words. */
+    var keep = [];
 
-    /* These two are read from the page each time, so they follow its lists. */
-    function wildcards() {
-      var found = [];
-      each('[data-wildcard]', function (source) {
-        var path = source.getAttribute('data-wildcard');
-        /* The extension skips a path with a space in it. */
-        if (!/\s/.test(path)) found.push({ name: path });
+    /* What a name is searched by: "ink_wash/xl" gives "ink wash xl". */
+    function plain(text) { return text.toLowerCase().replace(/[\s_.\/-]+/g, ' ').trim(); }
+
+    Files.tags().then(function (got) {
+      keep = got.keep;
+      tags = got.tags.map(function (tag) {
+        /* Commas at both ends let one search find a whole alias, or the start
+           of one. */
+        var aliases = tag[2] ? ',' + plain(tag[2]).replace(/ ?, ?/g, ',') + ',' : '';
+        return { name: tag[0], key: plain(tag[0]), count: tag[1], aliases: aliases, list: tag[2] };
       });
-      return found;
+    }).catch(fail);
+
+    /* 5256195 gives "5.3M". The file of extra tags has a remark instead. */
+    var compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+    /* A tag as it is suggested: with spaces for underscores, how often it is
+       used, and the alias it was found by, if that is how. */
+    function tagChoice(tag, phrase) {
+      var count = typeof tag.count === 'number' ? compact.format(tag.count) : tag.count;
+      var alias = tag.key.indexOf(phrase) > -1 ? '' : tag.list.split(',').filter(function (alias) {
+        return plain(alias).indexOf(phrase) === 0;
+      })[0];
+      return {
+        name: keep.indexOf(tag.name) > -1 ? tag.name : tag.name.replace(/_/g, ' '),
+        note: (alias ? alias.replace(/_/g, ' ') + ' · ' : '') + count
+      };
     }
 
+    function wildcards() {
+      return wildcardNames.map(function (name) { return { name: name }; });
+    }
+
+    /* Read from the page each time, so that it follows the list there. */
     function loras() {
       var found = [];
       each('#panel-loras .library-card', function (card) {
@@ -930,7 +1021,7 @@
       if (caret !== field.selectionEnd) return null;
       /* A finished wildcard is blanked out, so that its closing "__" does not
          look like the start of another. */
-      var before = field.value.slice(0, caret).replace(/__[^\s,]+?__/g, function (match) {
+      var before = field.value.slice(0, caret).replace(/__[^\n,(){}$#]+?__/g, function (match) {
         return Array(match.length + 1).join(',');
       });
       var after = field.value.slice(caret);
@@ -972,7 +1063,7 @@
       rest = /^[^\s,()[\]{}<>|:]*/.exec(after)[0];
       var next = after.slice(rest.length);
       return {
-        query: typed[2],
+        query: typed[2].replace(/_/g, ' '),
         choices: tags,
         start: caret - typed[2].length,
         end: caret + rest.length,
@@ -985,19 +1076,25 @@
       };
     }
 
-    /* Names that start with the query, then names with a word that does, then
-       names that hold every word of it. Each group keeps the list's order. */
+    /* Names that start with the query, or have it as an alias, then names with a
+       word that does, then those with an alias that does, then names that hold
+       every word of it. Each group keeps the list's order. */
     function search(choices, query) {
-      var wanted = words(query.replace(/\//g, ' '));
-      var phrase = wanted.join(' ');
-      var ranks = [[], [], []];
-      choices.forEach(function (choice) {
-        var name = words(choice.name.replace(/\//g, ' ')).join(' ');
+      var phrase = plain(query);
+      var wanted = phrase.split(' ');
+      var ranks = [[], [], [], []];
+      for (var i = 0; i < choices.length && ranks[0].length < LIMIT; i++) {
+        var choice = choices[i];
+        var name = choice.key === undefined ? plain(choice.name) : choice.key;
+        var aliases = phrase && choice.aliases;
         if (name.indexOf(phrase) === 0) ranks[0].push(choice);
+        else if (aliases && aliases.indexOf(',' + phrase + ',') > -1) ranks[0].push(choice);
         else if (name.indexOf(' ' + phrase) > -1) ranks[1].push(choice);
-        else if (wanted.every(function (word) { return name.indexOf(word) > -1; })) ranks[2].push(choice);
-      });
-      return ranks[0].concat(ranks[1], ranks[2]).slice(0, LIMIT);
+        else if (aliases && aliases.indexOf(',' + phrase) > -1) ranks[2].push(choice);
+        else if (wanted.every(function (word) { return name.indexOf(word) > -1; })) ranks[3].push(choice);
+      }
+      var found = ranks[0].concat(ranks[1], ranks[2], ranks[3]).slice(0, LIMIT);
+      return choices === tags ? found.map(function (tag) { return tagChoice(tag, phrase); }) : found;
     }
 
     each('[data-tag-complete]', function (field) {
@@ -1583,6 +1680,13 @@
 
     async function loadLoras() { fillLibrary.loras((await Forge.loras()).sort(byName)); }
 
+    async function loadWildcards() {
+      var got = await Files.wildcards();
+      wildcardNames = got.files.concat(got.structured);
+      fillLibrary.wildcards(got.files);
+    }
+    loadWildcards().catch(fail);
+
     async function loadInterrogators() {
       var picked = chosen('tagger-model');
       fillDropdown('tagger-model', await Forge.interrogators(), picked.length ? picked : ['WD14 EVA02 v3 Large']);
@@ -1640,7 +1744,8 @@
         await Forge.refreshModules();
         await Promise.all([REFRESH.checkpoints(), loadModules(chosen('modules'))]);
       },
-      interrogators: loadInterrogators
+      interrogators: loadInterrogators,
+      wildcards: loadWildcards
     };
     each('[data-refresh]', function (button) {
       button.addEventListener('click', function () { busy(button, REFRESH[button.getAttribute('data-refresh')]); });

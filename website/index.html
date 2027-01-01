@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="../vendored/web-design-wavefront/design_language.min.js" defer></script>
 <script src="forge.js" defer></script>
+<script src="files.js" defer></script>
 <script src="script.js" defer></script>
 </head>
 <!--
@@ -26,24 +27,11 @@
   The lists of samplers, schedule types, checkpoints, VAEs, LoRAs and
   interrogators start out empty here and are filled from Forge.
 
-  MOCKUP: the wildcards and the tags for completion are still sample data. Forge
-  has no API that lists or saves wildcard files, so the refresh button in that
-  tab does nothing yet.
+  The wildcards and the tags for completion are files of two Forge extensions,
+  sd-dynamic-prompts and a1111-sd-webui-tagcomplete. files.js gets them from
+  backend/server.py, which reads them off the disk.
 
-  A wildcard is a text file with one choice on each line. data-wildcard is its
-  path below the wildcards folder, without ".txt". Save keeps an edit only until
-  the page is reloaded. "Add to prompt" adds __Folder/File__, for this extension
-  to replace:
-  https://github.com/AUTOMATIC1111/stable-diffusion-webui-wildcards
-  The extension skips any path with a space in it, and "__" inside a path or "_"
-  at its end breaks the tag.
-
-  Tag completion suggests the lines of data-tags, at the end of this file, in
-  the order they are in, so put the most used first. They are sample data too.
-  Typing "__" suggests the wildcards, and "<" the LoRAs.
-
-  Icons need the page to be served over http (see the kit's USAGE.md):
-  run "python -m http.server" in the repository root, then open /website/.
+  Run "python backend/server.py", then open http://localhost:8000/.
 -->
 <body class="page">
 
@@ -502,7 +490,7 @@
         <input type="search" placeholder="Search wildcards" aria-label="Search wildcards" autocomplete="off" spellcheck="false" data-wildcard-search>
       </div>
       <div class="library-bar-end">
-        <button class="button button-icon" type="button" aria-label="Refresh wildcard list" title="Refresh wildcard list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
+        <button class="button button-icon" type="button" aria-label="Refresh wildcard list" title="Refresh wildcard list" data-refresh="wildcards"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
       </div>
     </div>
     <p class="library-status text-body-2 text-muted" role="status"></p>
@@ -529,77 +517,6 @@
         <textarea class="textarea wildcard-text" wrap="off" aria-label="Lines, one choice on each" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       </section>
     </div>
-
-    <!-- The files. The script builds the tree from their paths. -->
-    <script type="text/plain" data-wildcard="Mood">calm
-cozy
-dramatic
-dreamy
-mysterious
-playful</script>
-    <script type="text/plain" data-wildcard="Architecture/Buildings">lighthouse
-windmill
-stone cottage
-glass greenhouse
-covered bridge
-clock tower
-harbor warehouse</script>
-    <script type="text/plain" data-wildcard="Architecture/Materials">weathered wood
-red brick
-whitewashed stone
-corrugated metal
-polished concrete</script>
-    <script type="text/plain" data-wildcard="Scenery/Landscape">rocky headland
-rolling hills
-pine forest
-salt marsh
-desert canyon
-terraced fields
-frozen lake
-river delta</script>
-    <script type="text/plain" data-wildcard="Scenery/Season">spring
-summer
-autumn
-winter</script>
-    <script type="text/plain" data-wildcard="Scenery/Sky/Clouds">clear sky
-scattered clouds
-towering cumulus
-low overcast
-thin cirrus</script>
-    <script type="text/plain" data-wildcard="Scenery/Sky/TimeOfDay">dawn
-golden hour
-midday
-dusk
-blue hour
-starry night</script>
-    <script type="text/plain" data-wildcard="Scenery/Sky/Weather">light rain
-dense fog
-heavy snowfall
-distant thunderstorm
-rainbow after rain</script>
-    <script type="text/plain" data-wildcard="Style/Colors">muted colors
-pastel palette
-black and white
-warm earth tones
-teal and orange
-neon accents</script>
-    <script type="text/plain" data-wildcard="Style/Medium">flat illustration
-watercolor
-oil painting
-ink drawing
-linocut print
-paper cutout
-pixel art</script>
-    <script type="text/plain" data-wildcard="Style/Camera/Angle">eye level
-low angle
-aerial view
-wide shot
-close-up</script>
-    <script type="text/plain" data-wildcard="Style/Camera/Lens">24mm wide angle
-50mm
-85mm, shallow depth of field
-macro
-tilt-shift</script>
   </div>
 
   <!-- ============================================================= Models -->
@@ -660,179 +577,6 @@ tilt-shift</script>
   </div>
 </div>
 </template>
-
-<!-- The tags for completion, most used first. -->
-<script type="text/plain" data-tags>1girl
-1boy
-solo
-no humans
-outdoors
-indoors
-scenery
-sky
-cloud
-cloudy sky
-blue sky
-night
-night sky
-starry sky
-star (sky)
-sunset
-sunrise
-dusk
-dawn
-sun
-sunlight
-sunbeam
-moon
-full moon
-crescent moon
-moonlight
-ocean
-beach
-waves
-water
-reflection
-reflective water
-river
-lake
-waterfall
-island
-shore
-sand
-horizon
-mountain
-mountainous horizon
-hill
-cliff
-rock
-cave
-desert
-field
-flower field
-grass
-tree
-palm tree
-bare tree
-forest
-bamboo forest
-nature
-garden
-flower
-leaf
-autumn leaves
-falling leaves
-cherry blossoms
-petals
-plant
-potted plant
-rain
-snow
-snowing
-snowflakes
-fog
-wind
-lightning
-storm
-rainbow
-building
-skyscraper
-city
-cityscape
-city lights
-town
-village
-house
-castle
-ruins
-tower
-clock tower
-lighthouse
-windmill
-bridge
-road
-street
-path
-stairs
-railing
-fence
-lamppost
-lantern
-paper lantern
-window
-door
-boat
-sailboat
-ship
-pier
-hot air balloon
-train
-bicycle
-car
-bird
-seagull
-cat
-dog
-fish
-butterfly
-hat
-straw hat
-scarf
-coat
-umbrella
-backpack
-smile
-looking at viewer
-from behind
-from above
-from below
-from side
-wide shot
-close-up
-portrait
-landscape
-silhouette
-backlighting
-lens flare
-depth of field
-blurry background
-bokeh
-light particles
-shadow
-monochrome
-greyscale
-limited palette
-muted color
-pastel colors
-colorful
-high contrast
-flat color
-lineart
-sketch
-traditional media
-watercolor (medium)
-painting (medium)
-pixel art
-masterpiece
-best quality
-highres
-absurdres
-blurry
-text
-watermark
-signature
-artist name
-logo
-border
-lowres
-worst quality
-low quality
-jpeg artifacts
-bad anatomy
-bad hands
-extra digits
-cropped
-out of frame</script>
 
 </body>
 </html>

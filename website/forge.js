@@ -154,7 +154,8 @@
     if (models.checkpoint) override.sd_model_checkpoint = models.checkpoint;
     var result = await post('/sdapi/v1/' + kind, Object.assign({
       force_task_id: task,
-      save_images: false,
+      /* Forge saves to its own output folder, as its settings say. */
+      save_images: true,
       override_settings: override,
       override_settings_restore_afterwards: true
     }, settings));
