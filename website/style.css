@@ -54,8 +54,10 @@
 }
 .library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
 /* The fills a field has on a card. On the bare page the kit's are too faint. */
-.library-bar > .search { flex: 1 1 280px; background: var(--step-3); }
+.library-bar > .search { flex: 1 1 200px; background: var(--step-3); }
 .library-bar > .search:focus-within { background: var(--step-4); }
+/* Refresh sits closer to the search than the switches do. */
+.library-bar > .button-icon { flex: none; margin-inline-start: calc(var(--space-2) - var(--space-5)); }
 .library-works { min-width: 0; }
 .library-body { display: flex; flex-direction: column; gap: var(--space-4); }
 .library-body > [hidden],
