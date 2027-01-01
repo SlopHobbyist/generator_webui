@@ -1,14 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generator WebUI</title>
 <meta name="description" content="Image generation panel for a Stable Diffusion backend.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e2021'/%3E%3Cpath d='M6 24l7-10 5 7 3-4 5 7z' fill='%232196f3'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%2393999f'/%3E%3C/svg%3E">
-<!-- Applies a stored theme before first paint. Keep above the stylesheets. -->
-<script>try{const theme=localStorage.getItem('design-language-theme');if(theme)document.documentElement.setAttribute('data-theme',theme)}catch(e){}</script>
-<!-- Same for a divider position the visitor dragged to. script.js stores it. -->
+<!-- Dark only. The kit would put back a theme stored by an earlier version of
+     this page, so that is dropped before the kit's script runs. -->
+<script>try{localStorage.removeItem('design-language-theme')}catch(e){}</script>
+<!-- Puts the divider where the visitor dragged it, before first paint.
+     script.js stores the position. -->
 <script>try{const split=parseFloat(localStorage.getItem('generator-split'));if(split)document.documentElement.style.setProperty('--split',split+'%')}catch(e){}</script>
 <link rel="stylesheet" href="../vendored/web-design-wavefront/design_language.min.css">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +19,7 @@
 </head>
 <!--
   MOCKUP. Nothing here talks to a backend, and the values are sample data.
-  The Wavefront kit runs the fields, tabs, theme button and image viewer.
+  The Wavefront kit runs the fields, tabs, dropdowns and image viewer.
   script.js runs what stays in the page: slider and box pairs, size presets,
   aspect ratio, seed buttons, image inputs and the divider between the panes. Generate, Interrogate, Unload
   and the refresh buttons do nothing yet.
@@ -34,45 +36,6 @@
   <symbol id="dice" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM8 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM16 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM8 14.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM16 14.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z"/></symbol>
 </svg>
 
-<header class="topbar app-bar">
-  <h1 class="topbar-title">Generator WebUI</h1>
-
-  <div class="app-models">
-    <div class="field app-checkpoint">
-      <label class="field-label" for="checkpoint">Checkpoint</label>
-      <select class="select" id="checkpoint">
-        <option>sd_xl_base_1.0</option>
-        <option>sd_xl_turbo_1.0</option>
-        <option>v1-5-pruned-emaonly</option>
-      </select>
-    </div>
-    <!-- Takes several: some models need a VAE and one or more text encoders. -->
-    <div class="field app-modules">
-      <label class="field-label" for="modules-input">VAE / Text encoder</label>
-      <div class="combobox" id="modules" data-combobox data-multiple data-combobox-tags="modules-chips">
-        <input class="input" id="modules-input" type="text" placeholder="Add a file">
-        <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all files"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
-        <div class="combobox-popup">
-          <ul class="listbox">
-          <li class="listbox-option" data-value="sdxl_vae" aria-selected="true"><span class="listbox-option-title">sdxl_vae</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
-          <li class="listbox-option" data-value="ae"><span class="listbox-option-title">ae</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
-          <li class="listbox-option" data-value="clip_l"><span class="listbox-option-title">clip_l</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
-          <li class="listbox-option" data-value="t5xxl_fp16"><span class="listbox-option-title">t5xxl_fp16</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-    <button class="button button-icon" type="button" aria-label="Refresh model lists" title="Refresh model lists"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
-    <div class="chip-set app-chips" id="modules-chips"></div>
-  </div>
-
-  <div class="topbar-actions">
-    <button class="button button-icon" type="button" data-theme-toggle data-theme-label aria-pressed="false">
-      <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#dark_mode"/></svg>
-    </button>
-  </div>
-</header>
-
 <main class="app" id="main" tabindex="-1" data-tabs>
 
   <div class="tabs app-tabs" role="tablist" aria-label="Tools">
@@ -80,6 +43,7 @@
     <button class="tab" type="button" role="tab" id="tab-img" aria-controls="panel-img" aria-selected="false">img2img</button>
     <button class="tab" type="button" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false">PNG Info</button>
     <button class="tab" type="button" role="tab" id="tab-tagger" aria-controls="panel-tagger" aria-selected="false">Tagger</button>
+    <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Models</button>
   </div>
 
   <!-- ============================================================= txt2img -->
@@ -99,23 +63,35 @@
 
       <div class="generator-pair">
         <div class="field">
-          <label class="field-label" for="txt-sampler">Sampling method</label>
-          <select class="select" id="txt-sampler">
-            <option>DPM++ 2M</option>
-            <option>DPM++ SDE</option>
-            <option>Euler</option>
-            <option>Euler a</option>
-            <option>UniPC</option>
-          </select>
+          <label class="field-label" for="txt-sampler-input">Sampling method</label>
+          <div class="combobox" id="txt-sampler" data-combobox data-filter="none">
+            <input class="input" id="txt-sampler-input" type="text" readonly>
+            <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <div class="combobox-popup">
+              <ul class="listbox">
+                <li class="listbox-option" data-value="DPM++ 2M" aria-selected="true"><span class="listbox-option-title">DPM++ 2M</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="DPM++ SDE"><span class="listbox-option-title">DPM++ SDE</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Euler"><span class="listbox-option-title">Euler</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Euler a"><span class="listbox-option-title">Euler a</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="UniPC"><span class="listbox-option-title">UniPC</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              </ul>
+            </div>
+          </div>
         </div>
         <div class="field">
-          <label class="field-label" for="txt-scheduler">Schedule type</label>
-          <select class="select" id="txt-scheduler">
-            <option>Karras</option>
-            <option>Exponential</option>
-            <option>Simple</option>
-            <option>SGM Uniform</option>
-          </select>
+          <label class="field-label" for="txt-scheduler-input">Schedule type</label>
+          <div class="combobox" id="txt-scheduler" data-combobox data-filter="none">
+            <input class="input" id="txt-scheduler-input" type="text" readonly>
+            <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <div class="combobox-popup">
+              <ul class="listbox">
+                <li class="listbox-option" data-value="Karras" aria-selected="true"><span class="listbox-option-title">Karras</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Exponential"><span class="listbox-option-title">Exponential</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Simple"><span class="listbox-option-title">Simple</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="SGM Uniform"><span class="listbox-option-title">SGM Uniform</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -140,19 +116,25 @@
         </div>
         <div class="generator-preset">
           <div class="field">
-            <label class="field-label" for="txt-preset">Size preset</label>
-            <select class="select" id="txt-preset" data-size-preset>
-              <option value="" hidden>Custom</option>
-              <option value="1024x1024">1024 × 1024</option>
-              <option value="640x1536">640 × 1536</option>
-              <option value="768x1344">768 × 1344</option>
-              <option value="832x1216">832 × 1216</option>
-              <option value="896x1152">896 × 1152</option>
-              <option value="1536x640">1536 × 640</option>
-              <option value="1344x768">1344 × 768</option>
-              <option value="1216x832" selected>1216 × 832</option>
-              <option value="1152x896">1152 × 896</option>
-            </select>
+            <label class="field-label" for="txt-preset-input">Size preset</label>
+            <div class="combobox" id="txt-preset" data-combobox data-filter="none" data-size-preset>
+              <input class="input" id="txt-preset-input" type="text" readonly placeholder="Custom">
+              <input type="hidden" data-combobox-value>
+              <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+              <div class="combobox-popup">
+                <ul class="listbox">
+                  <li class="listbox-option" data-value="1024x1024"><span class="listbox-option-title">1024 × 1024</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="640x1536"><span class="listbox-option-title">640 × 1536</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="768x1344"><span class="listbox-option-title">768 × 1344</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="832x1216"><span class="listbox-option-title">832 × 1216</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="896x1152"><span class="listbox-option-title">896 × 1152</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1536x640"><span class="listbox-option-title">1536 × 640</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1344x768"><span class="listbox-option-title">1344 × 768</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1216x832" aria-selected="true"><span class="listbox-option-title">1216 × 832</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1152x896"><span class="listbox-option-title">1152 × 896</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -240,23 +222,35 @@
 
       <div class="generator-pair">
         <div class="field">
-          <label class="field-label" for="img-sampler">Sampling method</label>
-          <select class="select" id="img-sampler">
-            <option>DPM++ 2M</option>
-            <option>DPM++ SDE</option>
-            <option>Euler</option>
-            <option>Euler a</option>
-            <option>UniPC</option>
-          </select>
+          <label class="field-label" for="img-sampler-input">Sampling method</label>
+          <div class="combobox" id="img-sampler" data-combobox data-filter="none">
+            <input class="input" id="img-sampler-input" type="text" readonly>
+            <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <div class="combobox-popup">
+              <ul class="listbox">
+                <li class="listbox-option" data-value="DPM++ 2M" aria-selected="true"><span class="listbox-option-title">DPM++ 2M</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="DPM++ SDE"><span class="listbox-option-title">DPM++ SDE</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Euler"><span class="listbox-option-title">Euler</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Euler a"><span class="listbox-option-title">Euler a</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="UniPC"><span class="listbox-option-title">UniPC</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              </ul>
+            </div>
+          </div>
         </div>
         <div class="field">
-          <label class="field-label" for="img-scheduler">Schedule type</label>
-          <select class="select" id="img-scheduler">
-            <option>Karras</option>
-            <option>Exponential</option>
-            <option>Simple</option>
-            <option>SGM Uniform</option>
-          </select>
+          <label class="field-label" for="img-scheduler-input">Schedule type</label>
+          <div class="combobox" id="img-scheduler" data-combobox data-filter="none">
+            <input class="input" id="img-scheduler-input" type="text" readonly>
+            <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <div class="combobox-popup">
+              <ul class="listbox">
+                <li class="listbox-option" data-value="Karras" aria-selected="true"><span class="listbox-option-title">Karras</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Exponential"><span class="listbox-option-title">Exponential</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="Simple"><span class="listbox-option-title">Simple</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="SGM Uniform"><span class="listbox-option-title">SGM Uniform</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -282,19 +276,25 @@
         </div>
         <div class="generator-preset">
           <div class="field">
-            <label class="field-label" for="img-preset">Size preset</label>
-            <select class="select" id="img-preset" data-size-preset>
-              <option value="" hidden>Custom</option>
-              <option value="1024x1024">1024 × 1024</option>
-              <option value="640x1536">640 × 1536</option>
-              <option value="768x1344">768 × 1344</option>
-              <option value="832x1216">832 × 1216</option>
-              <option value="896x1152">896 × 1152</option>
-              <option value="1536x640">1536 × 640</option>
-              <option value="1344x768">1344 × 768</option>
-              <option value="1216x832" selected>1216 × 832</option>
-              <option value="1152x896">1152 × 896</option>
-            </select>
+            <label class="field-label" for="img-preset-input">Size preset</label>
+            <div class="combobox" id="img-preset" data-combobox data-filter="none" data-size-preset>
+              <input class="input" id="img-preset-input" type="text" readonly placeholder="Custom">
+              <input type="hidden" data-combobox-value>
+              <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+              <div class="combobox-popup">
+                <ul class="listbox">
+                  <li class="listbox-option" data-value="1024x1024"><span class="listbox-option-title">1024 × 1024</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="640x1536"><span class="listbox-option-title">640 × 1536</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="768x1344"><span class="listbox-option-title">768 × 1344</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="832x1216"><span class="listbox-option-title">832 × 1216</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="896x1152"><span class="listbox-option-title">896 × 1152</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1536x640"><span class="listbox-option-title">1536 × 640</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1344x768"><span class="listbox-option-title">1344 × 768</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1216x832" aria-selected="true"><span class="listbox-option-title">1216 × 832</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                  <li class="listbox-option" data-value="1152x896"><span class="listbox-option-title">1152 × 896</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                </ul>
+              </div>
+            </div>
           </div>
           <button class="button button-outlined" type="button" data-size-match="img-image">
             <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#image"/></svg> Match input
@@ -411,13 +411,20 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
       <button class="button button-filled button-lg button-block" type="button">Interrogate image</button>
 
       <div class="field">
-        <label class="field-label" for="tagger-model">Interrogator</label>
+        <label class="field-label" for="tagger-model-input">Interrogator</label>
         <div class="field-with-button">
-          <select class="select" id="tagger-model">
-            <option>wd-eva02-large-tagger-v3</option>
-            <option>wd-swinv2-tagger-v3</option>
-            <option>wd-vit-tagger-v3</option>
-          </select>
+          <div class="combobox" id="tagger-model" data-combobox>
+            <input class="input" id="tagger-model-input" type="text">
+            <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+            <div class="combobox-popup">
+              <ul class="listbox">
+                <li class="listbox-option" data-value="wd-eva02-large-tagger-v3" aria-selected="true"><span class="listbox-option-title">wd-eva02-large-tagger-v3</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="wd-swinv2-tagger-v3"><span class="listbox-option-title">wd-swinv2-tagger-v3</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+                <li class="listbox-option" data-value="wd-vit-tagger-v3"><span class="listbox-option-title">wd-vit-tagger-v3</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              </ul>
+              <p class="listbox-empty" hidden>No interrogators match that</p>
+            </div>
+          </div>
           <button class="button button-icon" type="button" aria-label="Refresh interrogator list" title="Refresh interrogator list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
         </div>
       </div>
@@ -432,6 +439,47 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
         <label class="field-label" for="tagger-output">Tags</label>
         <textarea class="textarea" id="tagger-output" rows="14" readonly placeholder="Tags appear here">lighthouse, scenery, no humans, outdoors, ocean, horizon, sky, cloud, sunset, dusk, rock, cliff, water, tower, hill</textarea>
       </div>
+    </section>
+  </div>
+
+  <!-- ============================================================= Models -->
+  <div class="tab-panel models" id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
+    <section class="card models-card" aria-label="Models">
+      <div class="field">
+        <label class="field-label" for="checkpoint-input">Checkpoint</label>
+        <div class="combobox" id="checkpoint" data-combobox>
+          <input class="input" id="checkpoint-input" type="text">
+          <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all options"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+          <div class="combobox-popup">
+            <ul class="listbox">
+              <li class="listbox-option" data-value="sd_xl_base_1.0" aria-selected="true"><span class="listbox-option-title">sd_xl_base_1.0</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              <li class="listbox-option" data-value="sd_xl_turbo_1.0"><span class="listbox-option-title">sd_xl_turbo_1.0</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+              <li class="listbox-option" data-value="v1-5-pruned-emaonly"><span class="listbox-option-title">v1-5-pruned-emaonly</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+            </ul>
+            <p class="listbox-empty" hidden>No checkpoints match that</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Takes several: some models need a VAE and one or more text encoders. -->
+      <div class="field">
+        <label class="field-label" for="modules-input">VAE / Text encoder</label>
+        <div class="combobox" id="modules" data-combobox data-multiple data-combobox-tags="modules-chips">
+          <input class="input" id="modules-input" type="text" placeholder="Add a file">
+          <button class="button button-icon button-icon-sm combobox-toggle" type="button" aria-label="Show all files"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#arrow_drop_down"/></svg></button>
+          <div class="combobox-popup">
+            <ul class="listbox">
+            <li class="listbox-option" data-value="sdxl_vae" aria-selected="true"><span class="listbox-option-title">sdxl_vae</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+            <li class="listbox-option" data-value="ae"><span class="listbox-option-title">ae</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+            <li class="listbox-option" data-value="clip_l"><span class="listbox-option-title">clip_l</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+            <li class="listbox-option" data-value="t5xxl_fp16"><span class="listbox-option-title">t5xxl_fp16</span><svg class="icon icon-sm listbox-option-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg></li>
+            </ul>
+          </div>
+        </div>
+        <div class="chip-set models-chips" id="modules-chips"></div>
+      </div>
+
+      <button class="button button-outlined button-block" type="button"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg> Refresh model lists</button>
     </section>
   </div>
 

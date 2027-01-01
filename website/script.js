@@ -17,6 +17,50 @@
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /* --- Dropdowns ------------------------------------------------------------ */
+  /* The kit's combobox opens from its arrow. These also open from anywhere on
+     the field, as a select does. */
+  each('[data-combobox]:not([data-multiple])', function (box) {
+    var input = box.querySelector('.input');
+    var toggle = box.querySelector('.combobox-toggle');
+
+    function isOpen() { return box.dataset.open === 'true'; }
+
+    input.addEventListener('click', function () {
+      if (isOpen() && !input.readOnly) return;
+      toggle.click();
+      /* Typing then replaces the value instead of adding to it. */
+      if (!input.readOnly) input.select();
+    });
+    /* Runs ahead of the kit's own handler. */
+    box.addEventListener('keydown', function (event) {
+      if (isOpen()) {
+        if (event.key === ' ' && input.readOnly) {
+          event.preventDefault();
+          var active = box.querySelector('.listbox-option.is-active');
+          if (active) active.click();
+        }
+      } else if (event.key === 'Enter' || (event.key === ' ' && input.readOnly)) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggle.click();
+      } else if (event.key === 'Escape') {
+        /* The kit would blank the field until it loses focus. */
+        event.stopPropagation();
+      }
+    }, true);
+  });
+
+  /* A list that opens past the end of its pane is scrolled into view. */
+  each('[data-combobox]', function (box) {
+    var wasOpen = false;
+    new MutationObserver(function () {
+      var open = box.dataset.open === 'true';
+      if (open && !wasOpen) box.querySelector('.combobox-popup').scrollIntoView({ block: 'nearest' });
+      wasOpen = open;
+    }).observe(box, { attributes: true, attributeFilter: ['data-open'] });
+  });
+
   /* --- A slider and a box that share one value ----------------------------- */
   each('[data-slider-box]', function (row) {
     var slider = row.querySelector('.slider');
@@ -32,6 +76,7 @@
     var width = group.querySelector('[data-size-width]');
     var height = group.querySelector('[data-size-height]');
     var preset = group.querySelector('[data-size-preset]');
+    var presetValue = preset.querySelector('[data-combobox-value]');
     var lock = group.querySelector('[data-size-lock]');
     var match = group.querySelector('[data-size-match]');
     var step = Number(width.step);
@@ -44,8 +89,15 @@
 
     function showPreset() {
       var size = width.value + 'x' + height.value;
-      var known = Array.prototype.some.call(preset.options, function (option) { return option.value === size; });
-      preset.value = known ? size : '';
+      var label = '';
+      each('.listbox-option', function (option) {
+        var match = option.dataset.value === size;
+        option.setAttribute('aria-selected', String(match));
+        if (match) label = option.dataset.label;
+      }, preset);
+      /* With no match, the field's placeholder reads "Custom". */
+      preset.querySelector('.input').value = label;
+      presetValue.value = label ? size : '';
     }
 
     function setSize(w, h) {
@@ -69,8 +121,8 @@
 
     width.addEventListener('change', function () { follow(width, height, 1 / ratio); });
     height.addEventListener('change', function () { follow(height, width, ratio); });
-    preset.addEventListener('change', function () {
-      var size = preset.value.split('x').map(Number);
+    presetValue.addEventListener('change', function () {
+      var size = presetValue.value.split('x').map(Number);
       setSize(size[0], size[1]);
     });
 
@@ -105,9 +157,10 @@
     /* What the stylesheet lets the controls' share be, for this window. */
     function limits() {
       var style = getComputedStyle(root);
-      var workspace = document.querySelector('.workspace:not([hidden])');
-      var box = getComputedStyle(workspace);
-      var width = workspace.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      /* Measured on <main>, which every workspace fills, since the Models tab
+         shows no workspace. */
+      var box = getComputedStyle(document.querySelector('.workspace'));
+      var width = document.getElementById('main').clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
       var gap = parseFloat(style.getPropertyValue('--space-5'));
       return {
         width: width,
