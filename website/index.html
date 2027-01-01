@@ -59,7 +59,7 @@
     <button class="tab" type="button" role="tab" id="tab-checkpoints" aria-controls="panel-checkpoints" aria-selected="false">Checkpoints</button>
     <button class="tab" type="button" role="tab" id="tab-loras" aria-controls="panel-loras" aria-selected="false">LoRAs</button>
     <button class="tab" type="button" role="tab" id="tab-wildcards" aria-controls="panel-wildcards" aria-selected="false">Wildcards</button>
-    <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Models</button>
+    <button class="tab" type="button" role="tab" id="tab-models" aria-controls="panel-models" aria-selected="false">Settings</button>
     <button class="tab" type="button" role="tab" id="tab-civitai" aria-controls="panel-civitai" aria-selected="false">Download</button>
   </div>
 
@@ -577,9 +577,9 @@
     </div>
   </div>
 
-  <!-- ============================================================= Models -->
+  <!-- ============================================================= Settings -->
   <div class="tab-panel models" id="panel-models" role="tabpanel" aria-labelledby="tab-models" hidden>
-    <section class="card models-card" aria-label="Models">
+    <section class="card models-card" aria-label="Settings">
       <div class="field">
         <label class="field-label" for="checkpoint-input">Checkpoint</label>
         <div class="combobox" id="checkpoint" data-combobox>
@@ -608,6 +608,15 @@
 
       <button class="button button-outlined button-block" type="button" data-refresh="models"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg> Refresh model lists</button>
       <button class="button button-outlined button-block" type="button" data-unload-models>Unload models from VRAM</button>
+
+      <div class="field">
+        <label class="switch"><input type="checkbox" role="switch" id="use-tag-complete" aria-describedby="use-tag-complete-hint" checked><span class="switch-track"><span class="switch-thumb"></span></span><span>Tag autocomplete</span></label>
+        <p class="field-hint" id="use-tag-complete-hint">Suggests tags, wildcards and LoRAs while you type a prompt</p>
+      </div>
+      <div class="field">
+        <label class="switch"><input type="checkbox" role="switch" id="show-hires" aria-describedby="show-hires-hint" checked><span class="switch-track"><span class="switch-thumb"></span></span><span>Show Hires. fix</span></label>
+        <p class="field-hint" id="show-hires-hint">While hidden, it is not used</p>
+      </div>
     </section>
   </div>
 

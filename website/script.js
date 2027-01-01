@@ -36,6 +36,17 @@
     button.classList.remove('is-loading');
   }
 
+  /* Keeps a switch as the visitor left it. Until they touch it, it is as the
+     markup has it. */
+  function remember(input, key) {
+    var saved = null;
+    try { saved = localStorage.getItem(key); } catch (e) {}
+    input.checked = saved === null ? input.defaultChecked : saved === 'true';
+    input.addEventListener('change', function () {
+      try { localStorage.setItem(key, input.checked); } catch (e) {}
+    });
+  }
+
   /* --- Tabs ----------------------------------------------------------------- */
   /* A tab at the edge of a narrow screen scrolls fully into view when picked. */
   each('.app-tabs > .tab', function (tab) {
@@ -139,6 +150,15 @@
     var toggle = section.querySelector('[role="switch"]');
     toggle.addEventListener('change', function () { section.querySelector('details').open = toggle.checked; });
   });
+
+  /* The Settings tab can hide it, and then it is not used even if it is on. */
+  (function () {
+    var show = document.getElementById('show-hires');
+    function apply() { each('.hires', function (section) { section.hidden = !show.checked; }); }
+    remember(show, 'generator-show-hires');
+    show.addEventListener('change', apply);
+    apply();
+  })();
 
   /* --- Width, height, presets and aspect ratio ------------------------------ */
   each('[data-size]', function (group) {
@@ -428,7 +448,7 @@
     function titleOf(card) { return card.querySelector('.library-title').textContent; }
 
     /* --- What is selected --- */
-    /* The dropdown in the Models tab holds the checkpoint, so the two always
+    /* The dropdown in the Settings tab holds the checkpoint, so the two always
        agree. */
     function currentCheckpoint() { return chosen('checkpoint')[0] || ''; }
 
@@ -505,14 +525,6 @@
     });
     /* Heard from the panel, since the dropdown is replaced when it is filled. */
     document.getElementById('panel-models').addEventListener('change', refresh);
-
-    /* --- A switch that is remembered --- */
-    function remember(input, key) {
-      try { input.checked = localStorage.getItem(key) === 'true'; } catch (e) {}
-      input.addEventListener('change', function () {
-        try { localStorage.setItem(key, input.checked); } catch (e) {}
-      });
-    }
 
     each('[data-library]', function (root) {
       var key = root.getAttribute('data-library');
@@ -1024,6 +1036,8 @@
      only. */
   (function () {
     var LIMIT = 50;
+    var enabled = document.getElementById('use-tag-complete');
+    remember(enabled, 'generator-tag-complete');
     /* Most used first. They arrive a moment after the page. */
     var tags = [];
     /* Faces such as ^_^, which are not two words. */
@@ -1264,7 +1278,7 @@
 
       field.addEventListener('input', function (event) {
         /* The LoRA and Wildcards tabs write to the prompt as well. */
-        if (writing || event.isComposing || document.activeElement !== field) return;
+        if (!enabled.checked || writing || event.isComposing || document.activeElement !== field) return;
         suggest();
       });
 
@@ -1410,6 +1424,10 @@
         var used = ['Hires upscale', 'Hires upscaler', 'Hires resize'].some(function (name) {
           return settings[name] !== undefined;
         });
+        if (used && field('hires').closest('.hires').hidden) {
+          skipped.push('Hires. fix');
+          return;
+        }
         if (field('hires').checked !== used) field('hires').click();
         if (!used) return;
         /* Left out of an image where they are those of the first pass. */
@@ -1593,7 +1611,7 @@
         steps: 'steps', width: 'width', height: 'height', batch_size: 'batch-size', cfg_scale: 'cfg'
       };
       if (input) numbers.denoising_strength = 'denoise';
-      var hires = !!field('hires') && field('hires').checked;
+      var hires = !!field('hires') && field('hires').checked && !field('hires').closest('.hires').hidden;
       if (hires) {
         Object.assign(numbers, {
           hr_second_pass_steps: 'hires-steps', denoising_strength: 'hires-denoise', hr_scale: 'hires-scale', hr_cfg: 'hires-cfg'
@@ -1633,7 +1651,7 @@
       result.seed = Number(seed);
 
       if (!chosen('checkpoint').length) {
-        UI.toast('Pick a checkpoint in the Models tab first');
+        UI.toast('Pick a checkpoint in the Settings tab first');
         return null;
       }
       if (input) {

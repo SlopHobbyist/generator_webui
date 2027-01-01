@@ -45,7 +45,7 @@
    the window for the whole length of the page. */
 .workspace-output { display: contents; }
 
-/* --- Models --------------------------------------------------------------- */
+/* --- Settings ------------------------------------------------------------- */
 .models { padding: var(--space-4) var(--size-gutter) var(--size-gutter); }
 .models-card { max-width: 640px; gap: var(--space-4); padding: var(--space-4); }
 .models-chips { margin-top: var(--space-2); }
