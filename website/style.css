@@ -45,7 +45,7 @@
 .models-chips { margin-top: var(--space-2); }
 .models-chips:empty { display: none; }
 
-/* --- LoRA, wildcard and checkpoint grids ------------------------------------ */
+/* --- LoRA and checkpoint grids --------------------------------------------- */
 .library {
   display: flex;
   flex-direction: column;
@@ -115,23 +115,29 @@
 .library-fold > .icon { transition: transform var(--duration-fast) var(--ease-standard); }
 .library-fold[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 
-/* A wildcard's card shows the start of its text file in place of an image. */
-#panel-wildcards .library-grid { --library-card: 220px; }
+/* --- Wildcards ------------------------------------------------------------ */
 /* With no switches in the bar, the refresh button fits beside the search. */
 #panel-wildcards .search { flex-basis: 200px; }
-.wildcard-card { position: relative; gap: var(--space-1); padding: var(--space-3); }
-.wildcard-card > .library-title { flex: none; padding: 0; padding-inline-end: var(--space-6); font-weight: 500; }
-.wildcard-about { overflow-wrap: anywhere; }
-.wildcard-lines {
-  margin-top: var(--space-1);
-  overflow: hidden;
-  /* Four lines, each cut short with an ellipsis. */
-  max-height: calc(4em * var(--type-body-2-line));
-  font-size: var(--type-body-2-size);
-  line-height: var(--type-body-2-line);
-  text-overflow: ellipsis;
-  white-space: pre;
+#panel-wildcards li[hidden],
+.wildcard-unsaved[hidden] { display: none; }
+.wildcard-file {
+  width: 100%;
+  /* Lines its icon up with the folders', which have an arrow before them. */
+  padding-left: calc(2 * var(--space-2) + var(--size-icon-sm));
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
 }
+.wildcard-file[aria-current="true"] { background: var(--color-primary-soft); color: var(--color-primary-text); }
+.wildcard-unsaved { flex: none; width: 8px; height: 8px; border-radius: var(--radius-circle); background: var(--color-warning); }
+
+.wildcard-editor { gap: var(--space-3); padding: var(--space-4); }
+.wildcard-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.wildcard-name { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.wildcard-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.wildcard-text { height: 60dvh; resize: none; font-family: var(--font-mono); }
 
 /* --- Fields --------------------------------------------------------------- */
 .generator-negative { min-height: 72px; }
@@ -226,6 +232,11 @@
      which a scroller would cut off. */
   .library-folders,
   .library-grid { overflow-y: auto; overscroll-behavior: contain; margin: -4px -4px 0; padding: 4px 4px var(--size-gutter); }
+  #panel-wildcards .library-folders { flex-basis: 300px; }
+  .wildcard-blank,
+  .wildcard-editor { flex: 1 1 0; min-width: 0; }
+  .wildcard-editor { margin-bottom: var(--size-gutter); }
+  .wildcard-text { flex: 1 1 auto; height: auto; min-height: 0; }
   .workspace-output { grid-area: 1 / 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
   /* Fills the gap between the panes, so there is plenty to grab. */
@@ -269,4 +280,9 @@
 
   .workspace-text { flex: 1 1 auto; }
   .workspace-text > .textarea { flex: 1 1 auto; resize: none; }
+}
+
+/* --- Narrow: the wildcard tree scrolls by itself, so the editor stays near -- */
+@media (max-width: 1024px) {
+  #panel-wildcards .library-folders { max-height: 40dvh; overflow-y: auto; }
 }

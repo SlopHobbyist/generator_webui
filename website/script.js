@@ -294,7 +294,7 @@
     });
   })();
 
-  /* --- LoRA, wildcard and checkpoint grids ------------------------------------ */
+  /* --- LoRA and checkpoint grids, and wildcards ------------------------------- */
   (function () {
     var checkpointBox = document.getElementById('checkpoint');
     var refreshers = [];
@@ -302,10 +302,6 @@
     function refresh() { refreshers.forEach(function (run) { run(); }); }
 
     function titleOf(card) { return card.querySelector('.library-title').textContent; }
-
-    /* Two folders can each hold a file of the same name, so a wildcard goes by
-       its path. */
-    function pathOf(card) { return (card.dataset.folder ? card.dataset.folder + '/' : '') + titleOf(card); }
 
     /* --- What is selected --- */
     /* The dropdown in the Models tab holds the checkpoint, so the two always
@@ -331,7 +327,7 @@
     /* "tag" matches any tag of this kind, along with what goes when the tag is
        removed, and captures the name. "add" returns the prompt with a tag for
        the name at its end, and "lead" is what may be left over at the start. */
-    function promptKind(nameOf, tag, lead, add) {
+    function promptKind(tag, lead, add) {
       function names() {
         var found = [];
         target.prompt.value.replace(tag, function (match, name) { found.push(name); });
@@ -339,7 +335,6 @@
       }
 
       return {
-        nameOf: nameOf,
         selected: names,
         toggle: function (name) {
           var prompt = target.prompt;
@@ -360,7 +355,6 @@
 
     var KINDS = {
       checkpoints: {
-        nameOf: titleOf,
         selected: function () { return [currentCheckpoint()]; },
         toggle: function (name) {
           each('.listbox-option', function (option) {
@@ -369,22 +363,15 @@
         },
         note: function () { return ''; }
       },
-      loras: promptKind(titleOf, /\s*<lora:([^:>]+)[^>]*>/g, /^\s+/, function (text, name) {
+      loras: promptKind(/\s*<lora:([^:>]+)[^>]*>/g, /^\s+/, function (text, name) {
         return (text + ' <lora:' + name + ':1>').replace(/^\s+/, '');
       }),
       /* A line of the file takes the tag's place, so it is set off by commas
          as any other part of the prompt is. */
-      wildcards: promptKind(pathOf, /(?:\s*,)?\s*__(\S+?)__/g, /^[\s,]+/, function (text, name) {
+      wildcards: promptKind(/(?:\s*,)?\s*__(\S+?)__/g, /^[\s,]+/, function (text, name) {
         return text + (!text ? '' : /,$/.test(text) ? ' ' : ', ') + '__' + name + '__';
       })
     };
-
-    /* Under a wildcard's name: its folder, and how many lines it picks from. */
-    each('.wildcard-card', function (card) {
-      var count = card.querySelector('.wildcard-lines').textContent.trim().split('\n').length;
-      card.querySelector('.wildcard-about').textContent =
-        (card.dataset.folder ? card.dataset.folder + ' · ' : '') + count + (count === 1 ? ' line' : ' lines');
-    });
 
     [['txt2img', 'panel-txt', 'txt-prompt'], ['img2img', 'panel-img', 'img-prompt']].forEach(function (tab) {
       var panel = document.getElementById(tab[1]);
@@ -409,8 +396,6 @@
     /* "ink wash" finds ink_wash_xl. */
     function words(text) { return text.toLowerCase().split(/[\s_.-]+/).filter(Boolean); }
 
-    /* The wildcards have no base model to filter by, and their folders always
-       show, so that tab has neither switch. */
     each('[data-library]', function (root) {
       var key = root.getAttribute('data-library');
       var noun = root.getAttribute('data-noun');
@@ -517,13 +502,13 @@
           var title = words(titleOf(card)).join(' ');
           return wanted.every(function (word) { return title.indexOf(word) > -1; }) &&
             /* One with no known base model might work, so it stays. */
-            (!works || !works.checked || !base || !card.dataset.base || card.dataset.base === base);
+            (!works.checked || !base || !card.dataset.base || card.dataset.base === base);
         });
         var shown = matches.filter(function (card) { return inside(card.dataset.folder, folder); });
 
         cards.forEach(function (card) {
           card.hidden = shown.indexOf(card) < 0;
-          card.setAttribute('aria-pressed', String(selected.indexOf(kind.nameOf(card)) > -1));
+          card.setAttribute('aria-pressed', String(selected.indexOf(titleOf(card)) > -1));
         });
         folders.forEach(function (entry) {
           var count = matches.filter(function (card) { return inside(card.dataset.folder, entry.path); }).length;
@@ -533,7 +518,7 @@
         });
 
         each('[data-checkpoint-name]', function (label) { label.textContent = currentCheckpoint(); }, root);
-        nav.hidden = Boolean(showFolders) && !showFolders.checked;
+        nav.hidden = !showFolders.checked;
         grid.hidden = !shown.length;
         empty.hidden = shown.length > 0;
         var text = (shown.length < cards.length ? shown.length + ' of ' : '') +
@@ -542,26 +527,23 @@
       }
 
       cards.forEach(function (card) {
-        card.title = pathOf(card);
-        card.addEventListener('click', function () { kind.toggle(kind.nameOf(card)); });
+        var title = titleOf(card);
+        card.title = (card.dataset.folder ? card.dataset.folder + '/' : '') + title;
+        card.addEventListener('click', function () { kind.toggle(title); });
       });
+      remember(works, 'generator-' + key + '-works');
+      remember(showFolders, 'generator-' + key + '-folders');
       search.addEventListener('input', show);
-      if (works) {
-        remember(works, 'generator-' + key + '-works');
-        works.addEventListener('change', show);
-      }
-      if (showFolders) {
-        remember(showFolders, 'generator-' + key + '-folders');
-        showFolders.addEventListener('change', function () {
-          /* With the list gone, nothing would say that a folder is open. */
-          if (!showFolders.checked) folder = '';
-          show();
-        });
-      }
+      works.addEventListener('change', show);
+      showFolders.addEventListener('change', function () {
+        /* With the list gone, nothing would say that a folder is open. */
+        if (!showFolders.checked) folder = '';
+        show();
+      });
       root.querySelector('[data-library-clear]').addEventListener('click', function () {
         search.value = '';
         folder = '';
-        if (works && works.checked) works.click();
+        if (works.checked) works.click();
         show();
         search.focus();
       });
@@ -569,6 +551,215 @@
       refreshers.push(show);
       show();
     });
+
+    /* --- Wildcards: a tree of text files, and an editor for the open one --- */
+    (function () {
+      var root = document.getElementById('panel-wildcards');
+      var search = root.querySelector('[data-wildcard-search]');
+      var status = root.querySelector('.library-status');
+      var nav = root.querySelector('.library-folders');
+      var none = root.querySelector('[data-wildcard-none]');
+      var blank = root.querySelector('[data-wildcard-blank]');
+      var editor = root.querySelector('.wildcard-editor');
+      var title = root.querySelector('[data-wildcard-title]');
+      var about = root.querySelector('[data-wildcard-about]');
+      var toggle = root.querySelector('[data-wildcard-toggle]');
+      var save = root.querySelector('[data-wildcard-save]');
+      var area = root.querySelector('.wildcard-text');
+      var files = [];
+      var folders = [];
+      var current = null;
+      var searching = false;
+
+      /* "text" is what the editor holds. It is kept for each file, so opening
+         another file loses nothing that is not saved yet. */
+      each('[data-wildcard]', function (source) {
+        var path = source.getAttribute('data-wildcard');
+        files.push({ path: path, name: path.split('/').pop(), saved: source.textContent, text: source.textContent });
+      }, root);
+
+      function changed(file) { return file.text !== file.saved; }
+
+      /* A line break at the very end does not start another line. */
+      function lineCount(text) { return text ? text.replace(/\n$/, '').split('\n').length : 0; }
+
+      function label(text) {
+        var span = document.createElement('span');
+        span.className = 'grow text-truncate';
+        span.textContent = text;
+        return span;
+      }
+
+      /* --- The tree --- */
+      function fileRow(file) {
+        var item = document.createElement('li');
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tree-leaf wildcard-file';
+        button.title = file.path + '.txt';
+        button.appendChild(UI.icon('description', 'icon-sm'));
+        button.appendChild(label(file.name + '.txt'));
+
+        file.unsavedMark = document.createElement('span');
+        file.unsavedMark.className = 'wildcard-unsaved';
+        file.unsavedMark.setAttribute('role', 'img');
+        file.unsavedMark.setAttribute('aria-label', 'Unsaved changes');
+        button.appendChild(file.unsavedMark);
+
+        file.promptMark = UI.icon('check', 'icon-sm');
+        file.promptMark.removeAttribute('aria-hidden');
+        file.promptMark.setAttribute('role', 'img');
+        file.promptMark.setAttribute('aria-label', 'In the prompt');
+        button.appendChild(file.promptMark);
+
+        button.addEventListener('click', function () { open(file); });
+        item.appendChild(button);
+        file.item = item;
+        file.button = button;
+        return item;
+      }
+
+      function folderRow(name, level) {
+        var item = document.createElement('li');
+        var details = document.createElement('details');
+        details.className = 'tree-item';
+        var summary = document.createElement('summary');
+        summary.appendChild(UI.icon('folder', 'icon-sm'));
+        summary.appendChild(label(name));
+        var count = document.createElement('span');
+        count.className = 'text-caption text-muted';
+        summary.appendChild(count);
+        details.appendChild(summary);
+        details.appendChild(build(level));
+        item.appendChild(details);
+        folders.push({ item: item, details: details, count: count, files: level.all });
+        return item;
+      }
+
+      /* Folders first, then files, each in order of name. */
+      function build(level) {
+        var list = document.createElement('ul');
+        Object.keys(level.folders).sort().forEach(function (name) {
+          list.appendChild(folderRow(name, level.folders[name]));
+        });
+        level.files.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) {
+          list.appendChild(fileRow(file));
+        });
+        return list;
+      }
+
+      (function () {
+        function newLevel() { return { folders: {}, files: [], all: [] }; }
+        var top = newLevel();
+        files.forEach(function (file) {
+          var level = top;
+          file.path.split('/').slice(0, -1).forEach(function (name) {
+            level = level.folders[name] || (level.folders[name] = newLevel());
+            level.all.push(file);
+          });
+          level.files.push(file);
+        });
+        var tree = build(top);
+        tree.className = 'tree';
+        nav.insertBefore(tree, none);
+      })();
+
+      /* --- What shows --- */
+      function show() {
+        var wanted = words(search.value);
+        var selected = KINDS.wildcards.selected();
+        /* The path is searched, so a folder's name finds its files. */
+        var shown = files.filter(function (file) {
+          var path = words(file.path.replace(/\//g, ' ')).join(' ');
+          return wanted.every(function (word) { return path.indexOf(word) > -1; });
+        });
+
+        files.forEach(function (file) {
+          file.item.hidden = shown.indexOf(file) < 0;
+          file.unsavedMark.hidden = !changed(file);
+          file.promptMark.style.display = selected.indexOf(file.path) > -1 ? '' : 'none';
+          file.button.setAttribute('aria-current', String(file === current));
+        });
+        folders.forEach(function (folder) {
+          var count = folder.files.filter(function (file) { return !file.item.hidden; }).length;
+          folder.item.hidden = !count;
+          folder.count.textContent = count;
+        });
+        none.hidden = shown.length > 0;
+
+        var unsaved = files.filter(changed).length;
+        var text = (shown.length < files.length ? shown.length + ' of ' : '') +
+          files.length + ' wildcard' + (files.length === 1 ? '' : 's') + KINDS.wildcards.note() +
+          (unsaved ? ' · ' + unsaved + ' unsaved' : '');
+        if (status.textContent !== text) status.textContent = text;
+
+        if (!current) return;
+        var added = selected.indexOf(current.path) > -1;
+        toggle.querySelector('span').textContent = added ? 'Remove from prompt' : 'Add to prompt';
+        UI.setIcon(toggle.querySelector('.icon'), added ? 'remove' : 'add');
+        save.disabled = !changed(current);
+        var count = lineCount(current.text);
+        about.textContent = [
+          current.path.split('/').slice(0, -1).join('/'),
+          count.toLocaleString() + (count === 1 ? ' line' : ' lines'),
+          changed(current) ? 'unsaved changes' : ''
+        ].filter(Boolean).join(' · ');
+      }
+
+      /* --- The editor --- */
+      function open(file) {
+        if (file !== current) {
+          current = file;
+          title.textContent = file.name + '.txt';
+          area.value = file.text;
+          area.setSelectionRange(0, 0);
+          area.scrollTop = area.scrollLeft = 0;
+          blank.hidden = true;
+          editor.hidden = false;
+          show();
+        }
+        /* On a narrow screen the editor is below the tree. */
+        editor.scrollIntoView({ block: 'nearest' });
+      }
+
+      /* MOCKUP: this is where the file gets written. For now a saved file lasts
+         until the page is reloaded. */
+      function saveCurrent() {
+        if (!current || !changed(current)) return;
+        current.saved = current.text;
+        show();
+      }
+
+      area.addEventListener('input', function () {
+        current.text = area.value;
+        show();
+      });
+      save.addEventListener('click', saveCurrent);
+      toggle.addEventListener('click', function () { KINDS.wildcards.toggle(current.path); });
+      root.addEventListener('keydown', function (event) {
+        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return;
+        event.preventDefault();
+        saveCurrent();
+      });
+      window.addEventListener('beforeunload', function (event) {
+        if (files.some(changed)) event.preventDefault();
+      });
+
+      /* A search opens the folders that hold a match. Clearing it puts them
+         back as they were. */
+      search.addEventListener('input', function () {
+        var now = words(search.value).length > 0;
+        if (now && !searching) folders.forEach(function (folder) { folder.wasOpen = folder.details.open; });
+        if (now || searching) {
+          folders.forEach(function (folder) { folder.details.open = now || folder.wasOpen; });
+        }
+        searching = now;
+        show();
+      });
+
+      refreshers.push(show);
+      show();
+    })();
   })();
 
   /* --- Image inputs --------------------------------------------------------- */

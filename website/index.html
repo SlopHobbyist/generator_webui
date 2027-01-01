@@ -22,17 +22,18 @@
   The Wavefront kit runs the fields, tabs, dropdowns and image viewer.
   script.js runs what stays in the page: slider and box pairs, size presets,
   aspect ratio, seed buttons, image inputs, the divider between the panes, the
-  image viewer's seed and download buttons, and the LoRA, wildcard and
-  checkpoint grids.
+  image viewer's seed and download buttons, the LoRA and checkpoint grids, and
+  the wildcard files and their editor.
   Generate, Interrogate, Unload and the refresh buttons do nothing yet.
 
   In the grids, data-folder is the file's folder below the models folder and
   data-base is the base model it is for. Leave data-base empty if that is not
   known. A card with no preview holds an icon where the image would be.
 
-  A wildcard is a text file with one choice on each line. Its card holds those
-  lines, and data-folder is its folder below the wildcards folder. Picking it
-  adds __Folder/File__ to the prompt, for this extension to replace:
+  A wildcard is a text file with one choice on each line. data-wildcard is its
+  path below the wildcards folder, without ".txt". Save keeps an edit only until
+  the page is reloaded. "Add to prompt" adds __Folder/File__, for this extension
+  to replace:
   https://github.com/AUTOMATIC1111/stable-diffusion-webui-wildcards
   The extension skips any path with a space in it, and "__" inside a path or "_"
   at its end breaks the tag.
@@ -595,11 +596,11 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
   </div>
 
   <!-- ============================================================= Wildcards -->
-  <div class="tab-panel library" id="panel-wildcards" role="tabpanel" aria-labelledby="tab-wildcards" data-library="wildcards" data-noun="wildcard" hidden>
+  <div class="tab-panel library" id="panel-wildcards" role="tabpanel" aria-labelledby="tab-wildcards" hidden>
     <div class="library-bar">
       <div class="search">
         <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search"/></svg>
-        <input type="search" placeholder="Search wildcards" aria-label="Search wildcards" autocomplete="off" spellcheck="false" data-library-search>
+        <input type="search" placeholder="Search wildcards" aria-label="Search wildcards" autocomplete="off" spellcheck="false" data-wildcard-search>
       </div>
       <div class="library-bar-end">
         <button class="button button-icon" type="button" aria-label="Refresh wildcard list" title="Refresh wildcard list"><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#refresh"/></svg></button>
@@ -607,132 +608,99 @@ Steps: 28, Sampler: DPM++ 2M, Schedule type: Karras, CFG scale: 6, Seed: 2871940
     </div>
     <p class="library-status text-body-2 text-muted" role="status"></p>
     <div class="library-body">
-      <nav class="library-folders" aria-label="wildcard folders"></nav>
-      <div class="library-grid">
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="">
-          <span class="library-title">Mood</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">calm
+      <nav class="library-folders" aria-label="Wildcard files">
+        <p class="text-body-2 text-muted" data-wildcard-none hidden>No wildcards match</p>
+      </nav>
+      <div class="empty-state wildcard-blank" data-wildcard-blank>
+        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#description"/></svg>
+        <p class="text-heading-3">No file open</p>
+        <p>Pick a text file to view and edit its lines.</p>
+      </div>
+      <section class="card wildcard-editor" aria-label="Wildcard editor" hidden>
+        <div class="wildcard-head">
+          <div class="wildcard-name">
+            <h2 class="text-subtitle" data-wildcard-title></h2>
+            <p class="text-caption text-muted" data-wildcard-about></p>
+          </div>
+          <div class="wildcard-actions">
+            <button class="button button-outlined" type="button" data-wildcard-toggle><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#add"/></svg> <span>Add to prompt</span></button>
+            <button class="button button-filled" type="button" title="Save (Ctrl+S)" data-wildcard-save disabled><svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#save"/></svg> Save</button>
+          </div>
+        </div>
+        <textarea class="textarea wildcard-text" wrap="off" aria-label="Lines, one choice on each" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      </section>
+    </div>
+
+    <!-- The files. The script builds the tree from their paths. -->
+    <script type="text/plain" data-wildcard="Mood">calm
 cozy
 dramatic
 dreamy
 mysterious
-playful</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Architecture">
-          <span class="library-title">Buildings</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">lighthouse
+playful</script>
+    <script type="text/plain" data-wildcard="Architecture/Buildings">lighthouse
 windmill
 stone cottage
 glass greenhouse
 covered bridge
 clock tower
-harbor warehouse</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Architecture">
-          <span class="library-title">Materials</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">weathered wood
+harbor warehouse</script>
+    <script type="text/plain" data-wildcard="Architecture/Materials">weathered wood
 red brick
 whitewashed stone
 corrugated metal
-polished concrete</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Scenery">
-          <span class="library-title">Landscape</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">rocky headland
+polished concrete</script>
+    <script type="text/plain" data-wildcard="Scenery/Landscape">rocky headland
 rolling hills
 pine forest
 salt marsh
 desert canyon
 terraced fields
 frozen lake
-river delta</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Scenery">
-          <span class="library-title">Season</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">spring
+river delta</script>
+    <script type="text/plain" data-wildcard="Scenery/Season">spring
 summer
 autumn
-winter</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Scenery/Sky">
-          <span class="library-title">Clouds</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">clear sky
+winter</script>
+    <script type="text/plain" data-wildcard="Scenery/Sky/Clouds">clear sky
 scattered clouds
 towering cumulus
 low overcast
-thin cirrus</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Scenery/Sky">
-          <span class="library-title">TimeOfDay</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">dawn
+thin cirrus</script>
+    <script type="text/plain" data-wildcard="Scenery/Sky/TimeOfDay">dawn
 golden hour
 midday
 dusk
 blue hour
-starry night</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Scenery/Sky">
-          <span class="library-title">Weather</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">light rain
+starry night</script>
+    <script type="text/plain" data-wildcard="Scenery/Sky/Weather">light rain
 dense fog
 heavy snowfall
 distant thunderstorm
-rainbow after rain</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Style">
-          <span class="library-title">Colors</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">muted colors
+rainbow after rain</script>
+    <script type="text/plain" data-wildcard="Style/Colors">muted colors
 pastel palette
 black and white
 warm earth tones
 teal and orange
-neon accents</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Style">
-          <span class="library-title">Medium</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">flat illustration
+neon accents</script>
+    <script type="text/plain" data-wildcard="Style/Medium">flat illustration
 watercolor
 oil painting
 ink drawing
 linocut print
 paper cutout
-pixel art</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Style/Camera">
-          <span class="library-title">Angle</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">eye level
+pixel art</script>
+    <script type="text/plain" data-wildcard="Style/Camera/Angle">eye level
 low angle
 aerial view
 wide shot
-close-up</span>
-        </button>
-        <button class="card card-interactive library-card wildcard-card" type="button" aria-pressed="false" data-folder="Style/Camera">
-          <span class="library-title">Lens</span><svg class="icon icon-sm library-check" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#check"/></svg>
-          <span class="wildcard-about text-caption text-muted"></span>
-          <span class="wildcard-lines text-muted">24mm wide angle
+close-up</script>
+    <script type="text/plain" data-wildcard="Style/Camera/Lens">24mm wide angle
 50mm
 85mm, shallow depth of field
 macro
-tilt-shift</span>
-        </button>
-      </div>
-      <div class="empty-state library-empty" hidden>
-        <svg class="icon" aria-hidden="true"><use href="../vendored/web-design-wavefront/assets/icons.svg#search_off"/></svg>
-        <p class="text-heading-3">No wildcards match</p>
-        <button class="button button-text" type="button" data-library-clear>Clear search and folder</button>
-      </div>
-    </div>
+tilt-shift</script>
   </div>
 
   <!-- ============================================================= Models -->
