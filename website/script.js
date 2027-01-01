@@ -93,6 +93,113 @@
     }
   });
 
+  /* --- The divider between the panes ----------------------------------------- */
+  /* One position for every tab, as a share of the window, so it holds when the
+     window changes size. Double-click puts it back. */
+  (function () {
+    var STORE = 'generator-split';
+    var KEY_STEP = 2;
+    var root = document.documentElement;
+    var dividers = [];
+
+    /* What the stylesheet lets the controls' share be, for this window. */
+    function limits() {
+      var style = getComputedStyle(root);
+      var workspace = document.querySelector('.workspace:not([hidden])');
+      var box = getComputedStyle(workspace);
+      var width = workspace.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      var gap = parseFloat(style.getPropertyValue('--space-5'));
+      return {
+        width: width,
+        min: parseFloat(style.getPropertyValue('--controls-min')) / width * 100,
+        max: (width - gap - parseFloat(style.getPropertyValue('--output-min'))) / width * 100
+      };
+    }
+
+    function current(limit) {
+      var split = parseFloat(getComputedStyle(root).getPropertyValue('--split'));
+      return Math.min(limit.max, Math.max(limit.min, split));
+    }
+
+    function announce() {
+      var limit = limits();
+      dividers.forEach(function (divider) {
+        divider.setAttribute('aria-valuemin', Math.round(limit.min));
+        divider.setAttribute('aria-valuemax', Math.round(limit.max));
+        divider.setAttribute('aria-valuenow', Math.round(current(limit)));
+      });
+    }
+
+    function move(split) {
+      var limit = limits();
+      root.style.setProperty('--split', Math.min(limit.max, Math.max(limit.min, split)).toFixed(2) + '%');
+      announce();
+    }
+
+    function save() {
+      try { localStorage.setItem(STORE, parseFloat(root.style.getPropertyValue('--split'))); } catch (e) {}
+    }
+
+    function reset() {
+      root.style.removeProperty('--split');
+      try { localStorage.removeItem(STORE); } catch (e) {}
+      announce();
+    }
+
+    each('.workspace', function (workspace) {
+      var divider = document.createElement('div');
+      divider.className = 'workspace-divider';
+      divider.tabIndex = 0;
+      divider.title = 'Drag to resize, double-click to reset';
+      divider.setAttribute('role', 'separator');
+      divider.setAttribute('aria-orientation', 'vertical');
+      divider.setAttribute('aria-label', 'Resize panes');
+      workspace.insertBefore(divider, workspace.querySelector('.workspace-output'));
+      dividers.push(divider);
+
+      var drag = null;
+
+      divider.addEventListener('pointerdown', function (event) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        divider.focus({ preventScroll: true });
+        divider.setPointerCapture(event.pointerId);
+        drag = { x: event.clientX, split: current(limits()), moved: false };
+        divider.classList.add('is-dragging');
+        root.classList.add('is-resizing');
+      });
+      divider.addEventListener('pointermove', function (event) {
+        if (!drag || (!drag.moved && event.clientX === drag.x)) return;
+        drag.moved = true;
+        move(drag.split + (event.clientX - drag.x) / limits().width * 100);
+      });
+      /* Fires however the drag ends: let go, canceled or interrupted. */
+      divider.addEventListener('lostpointercapture', function () {
+        if (drag && drag.moved) save();
+        drag = null;
+        divider.classList.remove('is-dragging');
+        root.classList.remove('is-resizing');
+      });
+      divider.addEventListener('dblclick', reset);
+      divider.addEventListener('keydown', function (event) {
+        var limit = limits();
+        var to = {
+          ArrowLeft: current(limit) - KEY_STEP,
+          ArrowRight: current(limit) + KEY_STEP,
+          Home: limit.min,
+          End: limit.max
+        }[event.key];
+        if (to === undefined) return;
+        event.preventDefault();
+        move(to);
+        save();
+      });
+    });
+
+    window.addEventListener('resize', announce);
+    announce();
+  })();
+
   /* --- Seed ----------------------------------------------------------------- */
   each('[data-seed]', function (group) {
     var field = group.querySelector('.input');

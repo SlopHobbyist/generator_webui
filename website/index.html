@@ -8,6 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e2021'/%3E%3Cpath d='M6 24l7-10 5 7 3-4 5 7z' fill='%232196f3'/%3E%3Ccircle cx='21' cy='11' r='3' fill='%2393999f'/%3E%3C/svg%3E">
 <!-- Applies a stored theme before first paint. Keep above the stylesheets. -->
 <script>try{const theme=localStorage.getItem('design-language-theme');if(theme)document.documentElement.setAttribute('data-theme',theme)}catch(e){}</script>
+<!-- Same for a divider position the visitor dragged to. script.js stores it. -->
+<script>try{const split=parseFloat(localStorage.getItem('generator-split'));if(split)document.documentElement.style.setProperty('--split',split+'%')}catch(e){}</script>
 <link rel="stylesheet" href="../vendored/web-design-wavefront/design_language.min.css">
 <link rel="stylesheet" href="style.css">
 <script src="../vendored/web-design-wavefront/design_language.min.js" defer></script>
@@ -17,7 +19,7 @@
   MOCKUP. Nothing here talks to a backend, and the values are sample data.
   The Wavefront kit runs the fields, tabs, theme button and image viewer.
   script.js runs what stays in the page: slider and box pairs, size presets,
-  aspect ratio, seed buttons and image inputs. Generate, Interrogate, Unload
+  aspect ratio, seed buttons, image inputs and the divider between the panes. Generate, Interrogate, Unload
   and the refresh buttons do nothing yet.
 
   Icons need the page to be served over http (see the kit's USAGE.md):

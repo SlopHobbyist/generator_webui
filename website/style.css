@@ -1,8 +1,16 @@
 /* Layout for the generator page. Everything visual comes from the Wavefront
    kit; this file only arranges its components and reads its tokens. */
 
-/* What the kit's text fields come to: one line of text and their padding. */
-:root { --field-height: 45px; }
+/* --field-height is what the kit's text fields come to: one line of text and
+   their padding. */
+:root {
+  --field-height: 45px;
+  /* The controls' share of the window. Dragging the divider changes it, and
+     script.js reads the two limits. */
+  --split: 58%;
+  --controls-min: 360px;
+  --output-min: 280px;
+}
 
 /* --- Top bar -------------------------------------------------------------- */
 /* Taller than the kit's bar, because it holds labeled fields. */
@@ -99,7 +107,9 @@
   padding-block: var(--space-3);
   background: var(--color-background);
 }
-.generator-gallery { --min: 320px; }
+.generator-gallery { --min: 240px; }
+/* Only the wide layout has two panes to divide. */
+.workspace-divider { display: none; }
 .generator-gallery > .gallery-item { aspect-ratio: 1216 / 832; }
 
 /* --- Wide: one screen, two panes that scroll on their own ------------------ */
@@ -120,10 +130,40 @@
     display: grid;
     flex: 1 1 auto;
     min-height: 0;
-    grid-template: minmax(0, 1fr) / 420px minmax(0, 1fr);
-    gap: var(--space-5);
+    grid-template:
+      minmax(0, 1fr) /
+      clamp(var(--controls-min), var(--split), 100% - var(--space-5) - var(--output-min))
+      var(--space-5)
+      minmax(0, 1fr);
+    gap: 0;
   }
-  .workspace-output { display: flex; flex-direction: column; min-height: 0; }
+  .workspace-controls { grid-area: 1 / 1; }
+  .workspace-output { grid-area: 1 / 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+  /* Fills the gap between the panes, so there is plenty to grab. */
+  .workspace-divider {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .workspace-divider::before {
+    content: '';
+    width: 4px;
+    height: 48px;
+    border-radius: var(--radius-pill);
+    background: var(--color-on-surface-faint);
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                height var(--duration-fast) var(--ease-standard);
+  }
+  .workspace-divider:hover::before,
+  .workspace-divider:focus-visible::before,
+  .workspace-divider.is-dragging::before { height: 96px; background: var(--color-primary); }
+  .workspace-divider:focus { outline: none; }
+  /* Keeps the cursor while a drag runs ahead of the divider. */
+  .is-resizing, .is-resizing * { cursor: col-resize !important; user-select: none; }
   .workspace-fields,
   .generator-gallery {
     position: relative;
@@ -135,7 +175,9 @@
      scrollbar. This padding already has the room. */
   .workspace-fields { flex: 1 1 auto; padding-inline-end: var(--space-4) !important; }
   .generator-submit { position: static; flex: none; padding-block: 0 var(--space-4); }
-  .generator-gallery { align-content: start; }
+  /* Rows keep the images' full height and scroll. By default they would be
+     squeezed to fit the pane, and the images would overlap. */
+  .generator-gallery { align-content: start; grid-auto-rows: max-content; }
 
   .workspace-text { flex: 1 1 auto; }
   .workspace-text > .textarea { flex: 1 1 auto; resize: none; }
