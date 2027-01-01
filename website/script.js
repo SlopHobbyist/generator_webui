@@ -7,6 +7,9 @@
     Array.prototype.forEach.call((root || document).querySelectorAll(selector), run);
   }
 
+  /* Splits a name for searching, so that "ink wash" finds ink_wash_xl. */
+  function words(text) { return text.toLowerCase().split(/[\s_.-]+/).filter(Boolean); }
+
   /* Writes a number the way the field's step prints it, within its limits.
      "input" has the kit refresh its step buttons. "change" is left out, since
      that is what the size fields listen to. */
@@ -393,9 +396,6 @@
       });
     }
 
-    /* "ink wash" finds ink_wash_xl. */
-    function words(text) { return text.toLowerCase().split(/[\s_.-]+/).filter(Boolean); }
-
     each('[data-library]', function (root) {
       var key = root.getAttribute('data-library');
       var noun = root.getAttribute('data-noun');
@@ -760,6 +760,260 @@
       refreshers.push(show);
       show();
     })();
+  })();
+
+  /* --- Tag completion in the prompt boxes ------------------------------------ */
+  /* Typing suggests tags, "__" suggests wildcards, and "<" suggests LoRAs.
+     data-tag-complete goes on the prompt box. With the value "no-loras" it
+     leaves LoRAs out, since the backend reads them from the positive prompt
+     only. */
+  (function () {
+    var LIMIT = 50;
+    var tags = document.querySelector('[data-tags]').textContent.split('\n').filter(Boolean).map(function (tag) {
+      return { name: tag };
+    });
+
+    /* These two are read from the page each time, so they follow its lists. */
+    function wildcards() {
+      var found = [];
+      each('[data-wildcard]', function (source) {
+        var path = source.getAttribute('data-wildcard');
+        /* The extension skips a path with a space in it. */
+        if (!/\s/.test(path)) found.push({ name: path });
+      });
+      return found;
+    }
+
+    function loras() {
+      var found = [];
+      each('#panel-loras .library-card', function (card) {
+        found.push({ name: card.querySelector('.library-title').textContent, note: card.dataset.base });
+      });
+      return found;
+    }
+
+    /* What is being typed at the caret: the text to look for, the choices, the
+       stretch of the prompt that a choice replaces, and what it puts there.
+       Null when there is nothing to suggest. */
+    function read(field) {
+      var caret = field.selectionStart;
+      if (caret !== field.selectionEnd) return null;
+      /* A finished wildcard is blanked out, so that its closing "__" does not
+         look like the start of another. */
+      var before = field.value.slice(0, caret).replace(/__[^\s,]+?__/g, function (match) {
+        return Array(match.length + 1).join(',');
+      });
+      var after = field.value.slice(caret);
+      var typed;
+      var rest;
+
+      if ((typed = /__([^\s,]*)$/.exec(before))) {
+        rest = /^[^\s,]*?__/.exec(after) || /^[^\s,]*/.exec(after);
+        return {
+          query: typed[1],
+          choices: wildcards(),
+          start: typed.index,
+          end: caret + rest[0].length,
+          write: function (name) { return '__' + name + '__'; }
+        };
+      }
+
+      if ((typed = /<([^<>,\n]*)$/.exec(before))) {
+        if (field.getAttribute('data-tag-complete') === 'no-loras') return null;
+        var query = typed[1].toLowerCase();
+        query = 'lora:'.indexOf(query) === 0 ? '' : query.replace(/^lora:/, '');
+        /* After the name comes the weight, which is not looked up. */
+        if (query.indexOf(':') > -1) return null;
+        /* Changing the name in a finished tag keeps its weight. */
+        rest = /^[^<>:,\n]*(:[^<>,\n]*)?>/.exec(after) || [''];
+        return {
+          query: query,
+          choices: loras(),
+          start: typed.index,
+          end: caret + rest[0].length,
+          write: function (name) { return '<lora:' + name + (rest[1] || ':1') + '>'; }
+        };
+      }
+
+      /* Brackets, ":" and "|" mark emphasis and prompt editing. */
+      typed = /(:?)\s*([^,\n()[\]{}<>|:]*)$/.exec(before);
+      /* A number after ":" is a weight. */
+      if (!words(typed[2]).length || (typed[1] && /^[\d.\s]+$/.test(typed[2]))) return null;
+      rest = /^[^\s,()[\]{}<>|:]*/.exec(after)[0];
+      var next = after.slice(rest.length);
+      return {
+        query: typed[2],
+        choices: tags,
+        start: caret - typed[2].length,
+        end: caret + rest.length,
+        /* Brackets in a name are escaped, or they would be read as emphasis.
+           A comma sets the tag off from what follows, unless something
+           already does. */
+        write: function (name) {
+          return name.replace(/[()[\]]/g, '\\$&') + (/^\s*[,)\]}>|:]/.test(next) ? '' : /^[^\S\n]/.test(next) ? ',' : ', ');
+        }
+      };
+    }
+
+    /* Names that start with the query, then names with a word that does, then
+       names that hold every word of it. Each group keeps the list's order. */
+    function search(choices, query) {
+      var wanted = words(query.replace(/\//g, ' '));
+      var phrase = wanted.join(' ');
+      var ranks = [[], [], []];
+      choices.forEach(function (choice) {
+        var name = words(choice.name.replace(/\//g, ' ')).join(' ');
+        if (name.indexOf(phrase) === 0) ranks[0].push(choice);
+        else if (name.indexOf(' ' + phrase) > -1) ranks[1].push(choice);
+        else if (wanted.every(function (word) { return name.indexOf(word) > -1; })) ranks[2].push(choice);
+      });
+      return ranks[0].concat(ranks[1], ranks[2]).slice(0, LIMIT);
+    }
+
+    each('[data-tag-complete]', function (field) {
+      var box = document.createElement('div');
+      var popup = document.createElement('div');
+      var list = document.createElement('ul');
+      var active = null;
+      var place = null;
+      var caret = 0;
+      var writing = false;
+
+      box.className = 'combobox';
+      popup.className = 'combobox-popup';
+      list.className = 'listbox';
+      list.id = field.id + '-tags';
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-label', 'Suggestions');
+      field.parentNode.insertBefore(box, field);
+      popup.appendChild(list);
+      box.appendChild(field);
+      box.appendChild(popup);
+      field.setAttribute('autocomplete', 'off');
+      field.setAttribute('aria-autocomplete', 'list');
+      field.setAttribute('aria-controls', list.id);
+
+      function isOpen() { return box.dataset.open === 'true'; }
+
+      function activate(option) {
+        if (active) {
+          active.classList.remove('is-active');
+          active.setAttribute('aria-selected', 'false');
+        }
+        active = option;
+        if (!active) {
+          field.removeAttribute('aria-activedescendant');
+          return;
+        }
+        active.classList.add('is-active');
+        active.setAttribute('aria-selected', 'true');
+        active.scrollIntoView({ block: 'nearest' });
+        field.setAttribute('aria-activedescendant', active.id);
+      }
+
+      function close() {
+        activate(null);
+        box.dataset.open = 'false';
+      }
+
+      function row(choice, index) {
+        var option = document.createElement('li');
+        option.className = 'listbox-option';
+        option.id = list.id + '-' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+        option.dataset.name = choice.name;
+
+        var title = document.createElement('span');
+        title.className = 'listbox-option-title grow';
+        var at = choice.name.toLowerCase().indexOf(place.query.toLowerCase());
+        if (at > -1 && place.query) {
+          var mark = document.createElement('mark');
+          mark.textContent = choice.name.substr(at, place.query.length);
+          title.append(choice.name.slice(0, at), mark, choice.name.slice(at + place.query.length));
+        } else {
+          title.textContent = choice.name;
+        }
+        option.appendChild(title);
+
+        if (choice.note) {
+          var note = document.createElement('span');
+          note.className = 'listbox-option-subtitle';
+          note.textContent = choice.note;
+          option.appendChild(note);
+        }
+        return option;
+      }
+
+      function suggest() {
+        place = read(field);
+        var found = place ? search(place.choices, place.query) : [];
+        if (!found.length) {
+          close();
+          return;
+        }
+        activate(null);
+        caret = field.selectionStart;
+        list.textContent = '';
+        found.forEach(function (choice, index) { list.appendChild(row(choice, index)); });
+        list.scrollTop = 0;
+        if (isOpen()) return;
+        box.dataset.open = 'true';
+        /* The box goes last, so it wins where there is no room for both. */
+        popup.scrollIntoView({ block: 'nearest' });
+        field.scrollIntoView({ block: 'nearest' });
+      }
+
+      function accept(option) {
+        var text = place.write(option.dataset.name);
+        writing = true;
+        field.setSelectionRange(place.start, place.end);
+        /* Typed in rather than set, so that Ctrl+Z takes it back. */
+        if (!document.execCommand('insertText', false, text)) {
+          field.setRangeText(text, place.start, place.end, 'end');
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        writing = false;
+        close();
+      }
+
+      field.addEventListener('input', function (event) {
+        /* The LoRA and Wildcards tabs write to the prompt as well. */
+        if (writing || event.isComposing || document.activeElement !== field) return;
+        suggest();
+      });
+
+      field.addEventListener('keydown', function (event) {
+        if (!isOpen() || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        if (event.key === 'ArrowDown') {
+          activate((active && active.nextElementSibling) || list.firstElementChild);
+        } else if (event.key === 'ArrowUp') {
+          activate((active && active.previousElementSibling) || list.lastElementChild);
+        } else if (event.key === 'Tab') {
+          accept(active || list.firstElementChild);
+        } else if (event.key === 'Enter' && active) {
+          /* With nothing highlighted, Enter still starts a new line. */
+          accept(active);
+        } else if (event.key === 'Escape') {
+          close();
+        } else {
+          return;
+        }
+        event.preventDefault();
+      });
+
+      /* The suggestions are for where the caret was. */
+      document.addEventListener('selectionchange', function () {
+        if (isOpen() && (field.selectionStart !== caret || field.selectionEnd !== caret)) close();
+      });
+      field.addEventListener('blur', close);
+      /* Keeps the focus, and a phone's keyboard, in the prompt. */
+      popup.addEventListener('mousedown', function (event) { event.preventDefault(); });
+      list.addEventListener('click', function (event) {
+        var option = event.target.closest('.listbox-option');
+        if (option) accept(option);
+      });
+    });
   })();
 
   /* --- Image inputs --------------------------------------------------------- */

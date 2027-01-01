@@ -141,6 +141,8 @@
 
 /* --- Fields --------------------------------------------------------------- */
 .generator-negative { min-height: 72px; }
+/* Inline, as it is by default, it would leave a gap below itself. */
+.combobox > .textarea { display: block; }
 
 .generator-pair,
 .generator-dimensions {

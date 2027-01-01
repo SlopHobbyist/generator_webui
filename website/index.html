@@ -22,8 +22,8 @@
   The Wavefront kit runs the fields, tabs, dropdowns and image viewer.
   script.js runs what stays in the page: slider and box pairs, size presets,
   aspect ratio, seed buttons, image inputs, the divider between the panes, the
-  image viewer's seed and download buttons, the LoRA and checkpoint grids, and
-  the wildcard files and their editor.
+  image viewer's seed and download buttons, the LoRA and checkpoint grids, the
+  wildcard files and their editor, and tag completion in the prompt boxes.
   Generate, Interrogate, Unload and the refresh buttons do nothing yet.
 
   In the grids, data-folder is the file's folder below the models folder and
@@ -37,6 +37,10 @@
   https://github.com/AUTOMATIC1111/stable-diffusion-webui-wildcards
   The extension skips any path with a space in it, and "__" inside a path or "_"
   at its end breaks the tag.
+
+  Tag completion suggests the lines of data-tags, at the end of this file, in
+  the order they are in, so put the most used first. They are sample data too.
+  Typing "__" suggests the wildcards, and "<" the LoRAs.
 
   Icons need the page to be served over http (see the kit's USAGE.md):
   run "python -m http.server" in the repository root, then open /website/.
@@ -70,12 +74,12 @@
 
       <div class="field">
         <label class="field-label" for="txt-prompt">Positive prompt</label>
-        <textarea class="textarea" id="txt-prompt" rows="4" placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
+        <textarea class="textarea" id="txt-prompt" rows="4" data-tag-complete placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
       </div>
 
       <div class="field">
         <label class="field-label" for="txt-negative">Negative prompt</label>
-        <textarea class="textarea generator-negative" id="txt-negative" rows="2" placeholder="What to leave out">text, watermark, people, blurry</textarea>
+        <textarea class="textarea generator-negative" id="txt-negative" rows="2" data-tag-complete="no-loras" placeholder="What to leave out">text, watermark, people, blurry</textarea>
       </div>
 
       <div class="generator-pair">
@@ -216,12 +220,12 @@
 
       <div class="field">
         <label class="field-label" for="img-prompt">Positive prompt</label>
-        <textarea class="textarea" id="img-prompt" rows="4" placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
+        <textarea class="textarea" id="img-prompt" rows="4" data-tag-complete placeholder="Describe the image">lighthouse on a rocky headland at dusk, calm sea, distant hills, flat illustration, muted colors</textarea>
       </div>
 
       <div class="field">
         <label class="field-label" for="img-negative">Negative prompt</label>
-        <textarea class="textarea generator-negative" id="img-negative" rows="2" placeholder="What to leave out">text, watermark, people, blurry</textarea>
+        <textarea class="textarea generator-negative" id="img-negative" rows="2" data-tag-complete="no-loras" placeholder="What to leave out">text, watermark, people, blurry</textarea>
       </div>
 
       <div class="image-input" data-image-input data-sample-src="assets/samples/sample-1.svg" data-sample-name="lighthouse-dusk.png">
@@ -769,6 +773,179 @@ tilt-shift</script>
     <div class="lightbox-thumbs" data-lightbox-thumbs></div>
   </div>
 </div>
+
+<!-- The tags for completion, most used first. -->
+<script type="text/plain" data-tags>1girl
+1boy
+solo
+no humans
+outdoors
+indoors
+scenery
+sky
+cloud
+cloudy sky
+blue sky
+night
+night sky
+starry sky
+star (sky)
+sunset
+sunrise
+dusk
+dawn
+sun
+sunlight
+sunbeam
+moon
+full moon
+crescent moon
+moonlight
+ocean
+beach
+waves
+water
+reflection
+reflective water
+river
+lake
+waterfall
+island
+shore
+sand
+horizon
+mountain
+mountainous horizon
+hill
+cliff
+rock
+cave
+desert
+field
+flower field
+grass
+tree
+palm tree
+bare tree
+forest
+bamboo forest
+nature
+garden
+flower
+leaf
+autumn leaves
+falling leaves
+cherry blossoms
+petals
+plant
+potted plant
+rain
+snow
+snowing
+snowflakes
+fog
+wind
+lightning
+storm
+rainbow
+building
+skyscraper
+city
+cityscape
+city lights
+town
+village
+house
+castle
+ruins
+tower
+clock tower
+lighthouse
+windmill
+bridge
+road
+street
+path
+stairs
+railing
+fence
+lamppost
+lantern
+paper lantern
+window
+door
+boat
+sailboat
+ship
+pier
+hot air balloon
+train
+bicycle
+car
+bird
+seagull
+cat
+dog
+fish
+butterfly
+hat
+straw hat
+scarf
+coat
+umbrella
+backpack
+smile
+looking at viewer
+from behind
+from above
+from below
+from side
+wide shot
+close-up
+portrait
+landscape
+silhouette
+backlighting
+lens flare
+depth of field
+blurry background
+bokeh
+light particles
+shadow
+monochrome
+greyscale
+limited palette
+muted color
+pastel colors
+colorful
+high contrast
+flat color
+lineart
+sketch
+traditional media
+watercolor (medium)
+painting (medium)
+pixel art
+masterpiece
+best quality
+highres
+absurdres
+blurry
+text
+watermark
+signature
+artist name
+logo
+border
+lowres
+worst quality
+low quality
+jpeg artifacts
+bad anatomy
+bad hands
+extra digits
+cropped
+out of frame</script>
 
 </body>
 </html>
